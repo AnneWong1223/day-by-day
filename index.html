@@ -6,7 +6,7 @@
   <title>day by day. | 安姊的小日子</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- 載入圓潤英文體 Fredoka 與 台灣開源圓體 jf-openhuninn (粉圓體)，讓每個中文字都圓滾滾超可愛 -->
+  <!-- 載入圓潤英文體 Fredoka 與 台灣開源圓體 jf-openhuninn (粉圓體) -->
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jf-openhuninn@2.0.0/jf-openhuninn.min.css">
   <style>
@@ -70,8 +70,8 @@
       box-shadow: 0 2px 0 #5C4F42;
     }
     .day-cell {
-      min-height: 112px;
-      padding: 6px;
+      min-height: 114px;
+      padding: 7px;
       background-color: #FFFDF9;
       transition: background-color 0.1s;
     }
@@ -123,7 +123,7 @@
         </div>
       </div>
 
-      <!-- 成員篩選列（放大頭像至 26px 並拉開間距，確保五官超清楚） -->
+      <!-- 成員篩選列 -->
       <div class="flex flex-wrap gap-2 mb-3" id="member-filters">
         <button onclick="setMemberFilter('ALL')" data-member="ALL" class="pill-btn pill-active bg-white px-4 py-1.5 text-sm inline-flex items-center gap-2">
           <span class="avatar-group-all inline-flex items-center gap-1"></span> <span class="font-bold">全部行程</span>
@@ -145,7 +145,7 @@
         </button>
       </div>
 
-      <!-- 分類篩選列（運動減脂改為暖杏桃橘色，與鼠尾草綠的醫療徹底區隔） -->
+      <!-- 分類篩選列 -->
       <div class="flex flex-wrap gap-1.5 mb-5" id="category-filters">
         <button onclick="setCategoryFilter('ALL')" data-cat="ALL" class="cat-pill pill-active bg-[#F3ECE1] text-[#4A3C31] px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5">所有活動</button>
         <button onclick="setCategoryFilter('運動減脂')" data-cat="運動減脂" class="cat-pill bg-[#FDE4D2] text-[#7A4424] px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5">
@@ -183,7 +183,7 @@
       </div>
     </section>
 
-    <!-- ==================== 2. 我們的旅行頁面（即將出發/過去的旅行＋雙欄大卡＋簡易記帳） ==================== -->
+    <!-- ==================== 2. 我們的旅行頁面（分天記帳＋當日小計＋圓餅圖消費分析） ==================== -->
     <section id="view-trips" class="hidden">
       <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
         <div class="space-y-1.5">
@@ -199,18 +199,18 @@
         <button onclick="setTripFilter('past')" id="trip-filter-past" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">過去的旅行</button>
       </div>
 
-      <!-- 左側清單＋右側詳細大卡（含簡易旅行記帳） -->
+      <!-- 左側清單＋右側詳細大卡 -->
       <div id="trips-layout" class="grid md:grid-cols-12 gap-6 items-start">
         <div id="trips-sidebar" class="md:col-span-4 space-y-3"></div>
         <div id="trip-detail-panel" class="md:col-span-8"></div>
       </div>
     </section>
 
-    <!-- ==================== 3. 家人的待辦頁面（未完成/已完成/全部＋通用分類） ==================== -->
+    <!-- ==================== 3. 家人的待辦頁面（比照月曆：狀態＋成員＋8大分類雙層篩選） ==================== -->
     <section id="view-todos" class="hidden">
-      <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-4">
         <div class="space-y-1.5">
-          <p class="text-xs text-[#8C7A6B]">一起把生活的大小事、訂位票券與伴手禮好好完成。</p>
+          <p class="text-xs text-[#8C7A6B]">一起把生活的大小事、訂位票券與購物清單好好完成。</p>
           <h2 class="text-3xl font-bold tracking-wide">家人的待辦</h2>
         </div>
         <button onclick="openAddTodoModal()" class="pill-btn bg-[#F5D5CB] px-5 py-2 text-sm font-bold shadow-sm">+ 新增待辦</button>
@@ -218,11 +218,62 @@
 
       <p class="text-xs text-[#8C7A6B] mb-4">有設定期限的未完成待辦，會在前一天透過 LINE 自動提醒負責人。</p>
 
-      <!-- 未完成 / 已完成 / 全部 計數切換按鈕 -->
-      <div class="flex flex-wrap gap-2 mb-5">
-        <button onclick="setTodoFilter('pending')" id="todo-filter-pending" class="pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold">未完成 0</button>
-        <button onclick="setTodoFilter('completed')" id="todo-filter-completed" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">已完成 0</button>
-        <button onclick="setTodoFilter('all')" id="todo-filter-all" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">全部 0</button>
+      <!-- 第一排：完成狀態切換 -->
+      <div class="flex flex-wrap gap-2 mb-3">
+        <button onclick="setTodoStatusFilter('pending')" id="todo-filter-pending" class="pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold">未完成 0</button>
+        <button onclick="setTodoStatusFilter('completed')" id="todo-filter-completed" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">已完成 0</button>
+        <button onclick="setTodoStatusFilter('all')" id="todo-filter-all" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">全部 0</button>
+      </div>
+
+      <!-- 第二排：成員篩選列 -->
+      <div class="flex flex-wrap gap-2 mb-3" id="todo-member-filters">
+        <button onclick="setTodoMemberFilter('ALL')" data-member="ALL" class="pill-btn pill-active bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
+          <span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全部成員
+        </button>
+        <button onclick="setTodoMemberFilter('安姊')" data-member="安姊" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
+          <span class="avatar-slot" data-member="安姊" data-size="22"></span> 安姊
+        </button>
+        <button onclick="setTodoMemberFilter('媽媽')" data-member="媽媽" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
+          <span class="avatar-slot" data-member="媽媽" data-size="22"></span> 媽媽
+        </button>
+        <button onclick="setTodoMemberFilter('爸爸')" data-member="爸爸" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
+          <span class="avatar-slot" data-member="爸爸" data-size="22"></span> 爸爸
+        </button>
+        <button onclick="setTodoMemberFilter('弟弟')" data-member="弟弟" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
+          <span class="avatar-slot" data-member="弟弟" data-size="22"></span> 弟弟
+        </button>
+        <button onclick="setTodoMemberFilter('全家')" data-member="全家" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
+          <span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全家
+        </button>
+      </div>
+
+      <!-- 第三排：8 大待辦類型篩選列 -->
+      <div class="flex flex-wrap gap-1.5 mb-5" id="todo-cat-filters">
+        <button onclick="setTodoCatFilter('ALL')" data-cat="ALL" class="cat-pill pill-active bg-[#F3ECE1] text-[#4A3C31] px-3 py-1 text-xs font-bold">所有類型</button>
+        <button onclick="setTodoCatFilter('購物伴手禮')" data-cat="購物伴手禮" class="cat-pill bg-[#F7DCDC] text-[#602D2D] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="bag"></span> 購物伴手禮
+        </button>
+        <button onclick="setTodoCatFilter('票券訂位')" data-cat="票券訂位" class="cat-pill bg-[#D9ECEF] text-[#1E3F45] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="ticket"></span> 票券訂位
+        </button>
+        <button onclick="setTodoCatFilter('證件行李')" data-cat="證件行李" class="cat-pill bg-[#FDE4D2] text-[#7A4424] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="luggage"></span> 證件行李
+        </button>
+        <button onclick="setTodoCatFilter('家務日用')" data-cat="家務日用" class="cat-pill bg-[#DCEAD6] text-[#244220] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="home"></span> 家務日用
+        </button>
+        <button onclick="setTodoCatFilter('繳費預約')" data-cat="繳費預約" class="cat-pill bg-[#F2DFEB] text-[#552945] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="medical"></span> 繳費預約
+        </button>
+        <button onclick="setTodoCatFilter('工作')" data-cat="工作" class="cat-pill bg-[#E6E0F2] text-[#3E2D60] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="work"></span> 工作
+        </button>
+        <button onclick="setTodoCatFilter('學習')" data-cat="學習" class="cat-pill bg-[#FCF0C8] text-[#5C491A] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="study"></span> 學習
+        </button>
+        <button onclick="setTodoCatFilter('其他')" data-cat="其他" class="cat-pill bg-[#EFECE6] text-[#4A3C31] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
+          <span class="icon-slot" data-icon="other"></span> 其他
+        </button>
       </div>
 
       <div id="todos-container" class="space-y-3"></div>
@@ -366,18 +417,20 @@
           <input type="text" id="td-title" required placeholder="例如：訂位餐廳 / 買高鐵票 / 預約帝苑蝴蝶酥" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
         </div>
 
-        <!-- 通用分類標籤 -->
         <div>
           <label class="block font-bold mb-1">待辦類型</label>
           <select id="td-category" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
-            <option value="票券訂位">票券 / 餐廳訂位</option>
-            <option value="伴手禮採買">伴手禮 / 購物採買</option>
-            <option value="證件行李">證件 / 行李準備</option>
-            <option value="生活雜事">生活雜事 / 繳費預約</option>
+            <option value="購物伴手禮">購物伴手禮（名產預訂 / 出國必買）</option>
+            <option value="票券訂位">票券訂位（機票 / 車票 / 餐廳）</option>
+            <option value="證件行李">證件行李（護照 / 網卡 / 打包）</option>
+            <option value="家務日用">家務日用（日用品補貨 / 食材採買）</option>
+            <option value="繳費預約">繳費預約（帳單 / 看診預約）</option>
+            <option value="工作">工作</option>
+            <option value="學習">學習</option>
+            <option value="其他">其他</option>
           </select>
         </div>
 
-        <!-- 多人複選負責人 -->
         <div>
           <label class="block font-bold mb-1.5">負責人 <span class="text-xs font-normal text-[#8C7A6B]">（可複選多位）</span></label>
           <div id="td-member-pills" class="flex flex-wrap gap-1.5">
@@ -417,19 +470,24 @@
     let currentMonth = 1; // 1 代表 2月
     let selectedMember = 'ALL';
     let selectedCategory = 'ALL';
+
     let tripFilter = 'upcoming';
     let selectedTripId = null;
-    let todoFilter = 'pending';
+    let showExpenseChart = false;
+    let selectedChartCurrency = 'HKD';
+
+    let todoStatusFilter = 'pending';
+    let todoMemberFilter = 'ALL';
+    let todoCatFilter = 'ALL';
 
     let allEvents = [];
     let allTrips = [];
     let allTodos = [];
 
-    // ==================== 1. 清晰圓潤粉彩手繪小動物（加粗線條與高對比五官，縮小也超清楚） ====================
+    // ==================== 1. 手繪粉彩小動物頭像 ====================
     function getCuteAvatarSVG(member, size = 24) {
       const s = `width="${size}" height="${size}" class="inline-block shrink-0"`;
       if (member === '安姊') {
-        // 🐯 奶油橘小老虎
         return `<svg ${s} viewBox="0 0 36 36" fill="none">
           <circle cx="9.5" cy="11" r="3.8" fill="#F8B478"/>
           <circle cx="26.5" cy="11" r="3.8" fill="#F8B478"/>
@@ -446,7 +504,6 @@
         </svg>`;
       }
       if (member === '媽媽') {
-        // 🐶 奶茶垂耳狗狗
         return `<svg ${s} viewBox="0 0 36 36" fill="none">
           <ellipse cx="7.5" cy="21" rx="4" ry="6.8" transform="rotate(12 7.5 21)" fill="#C6A17E"/>
           <ellipse cx="28.5" cy="21" rx="4" ry="6.8" transform="rotate(-12 28.5 21)" fill="#C6A17E"/>
@@ -461,7 +518,6 @@
         </svg>`;
       }
       if (member === '爸爸') {
-        // 🐮 牛奶斑點小牛
         return `<svg ${s} viewBox="0 0 36 36" fill="none">
           <path d="M10.8 11C9.2 7.6 11.4 5.8 13 8" stroke="#C9A57C" stroke-width="2.6" stroke-linecap="round"/>
           <path d="M25.2 11C26.8 7.6 24.6 5.8 23 8" stroke="#C9A57C" stroke-width="2.6" stroke-linecap="round"/>
@@ -477,7 +533,6 @@
         </svg>`;
       }
       if (member === '弟弟') {
-        // 🐵 焦糖可愛小猴子
         return `<svg ${s} viewBox="0 0 36 36" fill="none">
           <circle cx="6.2" cy="19" r="3.8" fill="#BA885C"/>
           <circle cx="6.2" cy="19" r="2" fill="#F8DEC2"/>
@@ -492,7 +547,6 @@
           <path d="M15.6 23.2C16.7 24.6 19.3 24.6 20.4 23.2" stroke="#4A3C31" stroke-width="1.5" stroke-linecap="round"/>
         </svg>`;
       }
-      // 全家：四隻小動物並排不重疊，每隻都清晰可愛
       return `<span class="inline-flex items-center gap-0.5">
         ${getCuteAvatarSVG('安姊', size)}
         ${getCuteAvatarSVG('媽媽', size)}
@@ -501,6 +555,7 @@
       </span>`;
     }
 
+    // ==================== 2. 日系極簡線條圖示（SVG Line Icons，含記帳與待辦全系列） ====================
     const lineIcons = {
       calendar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
       check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/></svg>`,
@@ -511,7 +566,35 @@
       medical: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
       food: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`,
       anniversary: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M12 7v4"/><path d="M12 3h.01"/></svg>`,
+      bag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>`,
+      ticket: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><line x1="13" y1="5" x2="13" y2="19" stroke-dasharray="2 2"/></svg>`,
+      luggage: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="14" rx="2"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><line x1="9" y1="20" x2="9" y2="22"/><line x1="15" y1="20" x2="15" y2="22"/></svg>`,
+      home: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg>`,
+      bus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="14" rx="3"/><line x1="4" y1="11" x2="20" y2="11"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><line x1="7" y1="18" x2="7" y2="20"/><line x1="17" y1="18" x2="17" y2="20"/></svg>`,
+      grid: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
+      chart: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>`,
       other: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+    };
+
+    // 記帳 6 大分類設定（線條圖示＋圓餅圖粉彩配色）
+    const expenseCatMeta = {
+      '餐飲美食': { icon: 'food', color: '#E89B8B', bg: 'bg-[#F7DCDC]' },
+      '交通移動': { icon: 'bus', color: '#7FA8C9', bg: 'bg-[#D9ECEF]' },
+      '購物伴手禮': { icon: 'bag', color: '#E6B86A', bg: 'bg-[#FCF0C8]' },
+      '門票體驗': { icon: 'ticket', color: '#A996D1', bg: 'bg-[#E6E0F2]' },
+      '住宿飯店': { icon: 'home', color: '#8BB888', bg: 'bg-[#DCEAD6]' },
+      '其他雜支': { icon: 'grid', color: '#B8A99A', bg: 'bg-[#EFECE6]' }
+    };
+
+    const todoCatStyle = {
+      '購物伴手禮': 'bg-[#F7DCDC] text-[#602D2D]',
+      '票券訂位': 'bg-[#D9ECEF] text-[#1E3F45]',
+      '證件行李': 'bg-[#FDE4D2] text-[#7A4424]',
+      '家務日用': 'bg-[#DCEAD6] text-[#244220]',
+      '繳費預約': 'bg-[#F2DFEB] text-[#552945]',
+      '工作': 'bg-[#E6E0F2] text-[#3E2D60]',
+      '學習': 'bg-[#FCF0C8] text-[#5C491A]',
+      '其他': 'bg-[#EFECE6] text-[#4A3C31]'
     };
 
     function hydrateStaticIcons() {
@@ -521,7 +604,7 @@
         el.innerHTML = getCuteAvatarSVG(member, size);
       });
       document.querySelectorAll('.avatar-group-all').forEach(el => {
-        el.innerHTML = getCuteAvatarSVG('全家', 24);
+        el.innerHTML = getCuteAvatarSVG('全家', 22);
       });
       document.getElementById('header-avatars').innerHTML = getCuteAvatarSVG('全家', 26);
       document.querySelectorAll('.icon-slot').forEach(el => {
@@ -530,7 +613,6 @@
       });
     }
 
-    // 運動減脂改為暖杏桃橘色，醫療維持鼠尾草綠
     const categoryColors = {
       '運動減脂': 'bg-[#FDE4D2] text-[#7A4424]',
       '工作': 'bg-[#E6E0F2] text-[#3E2D60]',
@@ -562,7 +644,7 @@
       renderTodosSection();
     }
 
-    // ==================== 家庭月曆渲染 ====================
+    // ==================== 1. 家庭月曆渲染（日期字體放大至 15px 圓體） ====================
     function renderCalendar() {
       document.getElementById('current-month-label').textContent = `${currentYear} / ${currentMonth + 1}月`;
       const grid = document.getElementById('calendar-grid');
@@ -573,7 +655,7 @@
       const todayStr = new Date().toISOString().split('T')[0];
 
       for (let i = 0; i < firstDay; i++) {
-        grid.innerHTML += `<div class="min-h-[112px] bg-[#FAF6F0]/50 p-1.5"></div>`;
+        grid.innerHTML += `<div class="min-h-[114px] bg-[#FAF6F0]/50 p-1.5"></div>`;
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
@@ -598,16 +680,16 @@
 
         grid.innerHTML += `
           <div class="day-cell">
-            <div class="flex justify-between items-center mb-1">
-              <span class="en-font inline-flex items-center justify-center w-6 h-6 text-xs font-bold rounded-full ${isToday ? 'bg-[#F5D5CB] text-[#4A3C31]' : ''}">${day}</span>
-              <button onclick="openAddEventModal('${dateStr}')" title="在這天新增行程" class="text-xs text-[#B5A595] hover:text-[#4A3C31] px-1 font-bold">+</button>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="en-font inline-flex items-center justify-center w-7 h-7 text-[15px] font-bold rounded-full ${isToday ? 'bg-[#F5D5CB] text-[#4A3C31]' : 'text-[#4A3C31]'}">${day}</span>
+              <button onclick="openAddEventModal('${dateStr}')" title="在這天新增行程" class="text-sm text-[#B5A595] hover:text-[#4A3C31] px-1 font-bold">+</button>
             </div>
             <div>${badgesHtml}</div>
           </div>`;
       }
     }
 
-    // ==================== 我們的旅行（雙欄設計＋即將出發/過去的旅行＋簡易旅行記帳） ====================
+    // ==================== 2. 我們的旅行（分天記帳＋當日小計＋環形圓餅圖消費分析） ====================
     function setTripFilter(mode) {
       tripFilter = mode;
       document.getElementById('trip-filter-upcoming').className = mode === 'upcoming'
@@ -622,6 +704,16 @@
 
     function selectTrip(id) {
       selectedTripId = id;
+      renderTripsSection();
+    }
+
+    function toggleExpenseChart() {
+      showExpenseChart = !showExpenseChart;
+      renderTripsSection();
+    }
+
+    function setChartCurrency(cur) {
+      selectedChartCurrency = cur;
       renderTripsSection();
     }
 
@@ -685,34 +777,136 @@
         </span>
       `).join('');
 
-      // 處理旅行簡易記帳
-      const expenses = Array.isArray(t.expenses) ? t.expenses : [];
+      // 處理分天記帳與統計
+      const expenses = Array.isArray(t.expenses) ? t.expenses.map((item, idx) => ({ ...item, _idx: idx })) : [];
       const totalsByCurrency = {};
       expenses.forEach(item => {
         const cur = item.currency || 'TWD';
         totalsByCurrency[cur] = (totalsByCurrency[cur] || 0) + Number(item.amount || 0);
       });
-      const summaryBadges = Object.keys(totalsByCurrency).length > 0
-        ? Object.entries(totalsByCurrency).map(([cur, sum]) => `<span class="bg-[#FCF0C8] text-[#5C491A] px-3 py-1 rounded-full text-xs font-bold border border-[#D9C68E]">${cur} ${sum.toLocaleString()}</span>`).join(' ')
+
+      const currencies = Object.keys(totalsByCurrency);
+      if (currencies.length > 0 && !currencies.includes(selectedChartCurrency)) {
+        selectedChartCurrency = currencies[0];
+      }
+
+      const summaryBadges = currencies.length > 0
+        ? currencies.map(cur => `<span class="bg-[#FCF0C8] text-[#5C491A] px-3 py-1 rounded-full text-xs font-bold border border-[#D9C68E]">總計 ${cur} ${totalsByCurrency[cur].toLocaleString()}</span>`).join(' ')
         : `<span class="text-xs text-[#8C7A6B]">尚未記錄花費</span>`;
 
-      const expensesRowsHtml = expenses.map((ex, idx) => `
-        <div class="flex items-center justify-between py-2 border-b border-[#EFE8DC] last:border-none text-xs">
-          <div class="flex items-center gap-2">
-            ${getCuteAvatarSVG(ex.payer || '安姊', 20)}
-            <span class="font-bold">${ex.item}</span>
-            <span class="text-[#8C7A6B]">(${ex.payer || '安姊'}付)</span>
+      // 生成環形圓餅圖消費分析區塊（比照圖六）
+      let analyticsHtml = '';
+      if (showExpenseChart && currencies.length > 0) {
+        const curExpenses = expenses.filter(e => (e.currency || 'TWD') === selectedChartCurrency);
+        const totalCur = curExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+        const byCat = {};
+        curExpenses.forEach(e => {
+          const cat = e.category || '其他雜支';
+          byCat[cat] = (byCat[cat] || 0) + Number(e.amount || 0);
+        });
+
+        const sortedCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+        let currentDeg = 0;
+        const gradientStops = sortedCats.map(([cat, amt]) => {
+          const meta = expenseCatMeta[cat] || expenseCatMeta['其他雜支'];
+          const deg = (amt / totalCur) * 360;
+          const stop = `${meta.color} ${currentDeg}deg ${currentDeg + deg}deg`;
+          currentDeg += deg;
+          return stop;
+        }).join(', ');
+
+        const curSwitchBtns = currencies.map(c => `
+          <button type="button" onclick="setChartCurrency('${c}')" class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${c === selectedChartCurrency ? 'bg-[#F5D5CB] border-[#5C4F42]' : 'bg-white border-[#D8CFC2] text-[#8C7A6B]'}">${c}</button>
+        `).join(' ');
+
+        const legendItems = sortedCats.map(([cat, amt]) => {
+          const meta = expenseCatMeta[cat] || expenseCatMeta['其他雜支'];
+          const pct = ((amt / totalCur) * 100).toFixed(1);
+          return `
+            <div class="flex items-center justify-between text-xs py-1">
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-sm inline-block shrink-0" style="background:${meta.color}"></span>
+                <span class="inline-flex items-center gap-1 font-bold">${lineIcons[meta.icon]} ${cat}</span>
+              </div>
+              <div class="text-right">
+                <span class="en-font font-bold">${pct}%</span>
+                <span class="text-[#8C7A6B] ml-1">(${selectedChartCurrency} ${amt.toLocaleString()})</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        analyticsHtml = `
+          <div class="bg-[#FAF6F0] rounded-2xl p-4 border border-[#E5DDD0] space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#5C4F42]">支出分類佔比分析</span>
+              <div class="flex gap-1">${curSwitchBtns}</div>
+            </div>
+            <div class="grid sm:grid-cols-12 gap-4 items-center">
+              <div class="sm:col-span-5 flex justify-center">
+                <div class="relative w-32 h-32 rounded-full flex items-center justify-center border border-[#5C4F42]/20" style="background: conic-gradient(${gradientStops});">
+                  <div class="w-20 h-20 rounded-full bg-[#FAF6F0] flex flex-col items-center justify-center text-center px-1 border border-[#5C4F42]/15">
+                    <span class="text-[10px] text-[#8C7A6B]">總支出</span>
+                    <span class="en-font text-xs font-bold text-[#4A3C31]">${selectedChartCurrency} ${totalCur.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="sm:col-span-7 bg-white rounded-2xl p-3 border border-[#E5DDD0] divide-y divide-[#F3ECE1]">
+                ${legendItems}
+              </div>
+            </div>
           </div>
-          <div class="flex items-center gap-3">
-            <span class="en-font font-bold text-[#4A3C31]">${ex.currency} ${Number(ex.amount).toLocaleString()}</span>
-            <button onclick="deleteTripExpense('${t.id}', ${idx})" class="text-[#B5A595] hover:text-red-500">✕</button>
+        `;
+      }
+
+      // 依日期分組並計算「當日花費總計」
+      const groupedByDate = {};
+      expenses.forEach(ex => {
+        const dKey = ex.date || '未指定日期';
+        if (!groupedByDate[dKey]) groupedByDate[dKey] = [];
+        groupedByDate[dKey].push(ex);
+      });
+
+      const sortedDates = Object.keys(groupedByDate).sort();
+      const groupedExpensesHtml = sortedDates.map(dateKey => {
+        const dayList = groupedByDate[dateKey];
+        const dayTotals = {};
+        dayList.forEach(item => {
+          const cur = item.currency || 'TWD';
+          dayTotals[cur] = (dayTotals[cur] || 0) + Number(item.amount || 0);
+        });
+        const daySumStr = Object.entries(dayTotals).map(([c, s]) => `${c} ${s.toLocaleString()}`).join(' + ');
+
+        const rows = dayList.map(ex => {
+          const meta = expenseCatMeta[ex.category] || expenseCatMeta['其他雜支'];
+          return `
+            <div class="flex items-center justify-between py-2 border-b border-[#F3ECE1] last:border-none text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-lg ${meta.bg} inline-flex items-center justify-center shrink-0 text-[#4A3C31]">${lineIcons[meta.icon]}</span>
+                <span class="font-bold truncate">${ex.item}</span>
+                <span class="inline-flex items-center gap-1 text-[#8C7A6B] shrink-0">${getCuteAvatarSVG(ex.payer || '安姊', 16)} ${ex.payer || '安姊'}</span>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0 ml-2">
+                <span class="en-font font-bold text-[#4A3C31]">${ex.currency} ${Number(ex.amount).toLocaleString()}</span>
+                <button onclick="deleteTripExpense('${t.id}', ${ex._idx})" class="text-[#B5A595] hover:text-red-500">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E5DDD0] overflow-hidden mb-2.5">
+            <div class="bg-[#F6F0E6] px-3.5 py-1.5 flex items-center justify-between text-xs font-bold">
+              <span class="en-font text-[#5C4F42]">${dateKey}</span>
+              <span class="text-[#7A4424]">當日小計：${daySumStr}</span>
+            </div>
+            <div class="px-3.5 py-1">${rows}</div>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
 
       detailPanel.innerHTML = `
         <div class="space-y-4">
-          <!-- 主旅行大卡片 -->
           <div class="cream-card p-6 space-y-4">
             <div class="flex justify-between items-start">
               <span class="text-xs font-bold bg-[#D9ECEF] text-[#1E3F45] px-3.5 py-1 rounded-full">${badgeText}</span>
@@ -729,7 +923,6 @@
             <div class="flex flex-wrap gap-2 pt-1">${membersHtml}</div>
           </div>
 
-          <!-- 航班/交通 與 住宿 雙面板 -->
           <div class="grid sm:grid-cols-2 gap-4">
             <div class="rounded-3xl p-5 bg-[#E6EFF5] border border-[#C5D8E6]">
               <p class="font-bold text-sm mb-1.5">航班 / 交通</p>
@@ -741,42 +934,55 @@
             </div>
           </div>
 
-          <!-- 重點行程＆必買備忘（若有填寫則顯示） -->
           ${t.itinerary_notes ? `
           <div class="rounded-3xl p-5 bg-[#F4F7EE] border border-[#D4DEC2]">
             <p class="font-bold text-sm mb-1">重點行程＆採買備忘</p>
             <p class="text-xs leading-relaxed text-[#4A3C31] whitespace-pre-line">${t.itinerary_notes}</p>
           </div>` : ''}
 
-          <!-- 簡易旅行記帳面板 -->
-          <div class="cream-card p-5 space-y-3">
+          <!-- 分天旅行記帳＆消費分析面板 -->
+          <div class="cream-card p-5 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <h4 class="font-bold text-base">旅行簡易記帳</h4>
+              <div class="flex flex-wrap items-center gap-2">
+                <h4 class="font-bold text-base">旅行分天記帳</h4>
                 <div class="flex flex-wrap gap-1">${summaryBadges}</div>
               </div>
+              <button type="button" onclick="toggleExpenseChart()" class="pill-btn ${showExpenseChart ? 'pill-active' : 'bg-white'} px-3 py-1 text-xs font-bold inline-flex items-center gap-1.5">
+                ${lineIcons.chart} <span>${showExpenseChart ? '收起分析' : '消費分析'}</span>
+              </button>
             </div>
 
-            <!-- 快速新增一筆花費 -->
+            ${analyticsHtml}
+
+            <!-- 快速新增一筆分天花費 -->
             <form onsubmit="addTripExpense(event, '${t.id}')" class="grid grid-cols-12 gap-2 pt-1 text-xs">
-              <input type="text" id="exp-item-${t.id}" required placeholder="項目（如：帝苑蝴蝶酥 / 機場快線）" class="col-span-5 border border-[#5C4F42] rounded-xl px-2.5 py-1.5 bg-white">
-              <select id="exp-cur-${t.id}" class="col-span-2 border border-[#5C4F42] rounded-xl px-1.5 py-1.5 bg-white font-bold">
+              <input type="date" id="exp-date-${t.id}" value="${t.start_date}" required class="col-span-4 sm:col-span-3 border border-[#5C4F42] rounded-xl px-2 py-1.5 bg-white">
+              <select id="exp-cat-${t.id}" class="col-span-4 sm:col-span-3 border border-[#5C4F42] rounded-xl px-2 py-1.5 bg-white font-bold">
+                <option value="餐飲美食">餐飲美食</option>
+                <option value="交通移動">交通移動</option>
+                <option value="購物伴手禮">購物伴手禮</option>
+                <option value="門票體驗">門票體驗</option>
+                <option value="住宿飯店">住宿飯店</option>
+                <option value="其他雜支">其他雜支</option>
+              </select>
+              <input type="text" id="exp-item-${t.id}" required placeholder="項目（如：帝苑蝴蝶酥）" class="col-span-4 sm:col-span-6 border border-[#5C4F42] rounded-xl px-2.5 py-1.5 bg-white">
+              <select id="exp-cur-${t.id}" class="col-span-3 border border-[#5C4F42] rounded-xl px-2 py-1.5 bg-white font-bold">
                 <option value="HKD">HKD</option>
                 <option value="TWD">TWD</option>
                 <option value="CNY">CNY</option>
                 <option value="JPY">JPY</option>
               </select>
-              <input type="number" id="exp-amt-${t.id}" required placeholder="金額" class="col-span-2 border border-[#5C4F42] rounded-xl px-2 py-1.5 bg-white">
-              <select id="exp-payer-${t.id}" class="col-span-2 border border-[#5C4F42] rounded-xl px-1.5 py-1.5 bg-white">
-                <option value="安姊">安姊</option>
-                <option value="媽媽">媽媽</option>
-                <option value="爸爸">爸爸</option>
-                <option value="弟弟">弟弟</option>
+              <input type="number" id="exp-amt-${t.id}" required placeholder="金額" class="col-span-4 border border-[#5C4F42] rounded-xl px-2.5 py-1.5 bg-white">
+              <select id="exp-payer-${t.id}" class="col-span-3 border border-[#5C4F42] rounded-xl px-2 py-1.5 bg-white">
+                <option value="安姊">安姊付</option>
+                <option value="媽媽">媽媽付</option>
+                <option value="爸爸">爸爸付</option>
+                <option value="弟弟">弟弟付</option>
               </select>
-              <button type="submit" class="col-span-1 bg-[#F5D5CB] border border-[#5C4F42] rounded-xl font-bold hover:opacity-85">+</button>
+              <button type="submit" class="col-span-2 bg-[#F5D5CB] border border-[#5C4F42] rounded-xl font-bold hover:opacity-85">+ 記一筆</button>
             </form>
 
-            <div class="pt-1">${expensesRowsHtml}</div>
+            <div class="pt-1">${groupedExpensesHtml}</div>
           </div>
         </div>
       `;
@@ -786,14 +992,17 @@
       e.preventDefault();
       const trip = allTrips.find(item => item.id === tripId);
       if (!trip) return;
+      const date = document.getElementById(`exp-date-${tripId}`).value;
+      const category = document.getElementById(`exp-cat-${tripId}`).value;
       const item = document.getElementById(`exp-item-${tripId}`).value.trim();
       const currency = document.getElementById(`exp-cur-${tripId}`).value;
       const amount = Number(document.getElementById(`exp-amt-${tripId}`).value);
       const payer = document.getElementById(`exp-payer-${tripId}`).value;
 
-      const updatedExpenses = [...(Array.isArray(trip.expenses) ? trip.expenses : []), { item, currency, amount, payer }];
+      const updatedExpenses = [...(Array.isArray(trip.expenses) ? trip.expenses : []), { date, category, item, currency, amount, payer }];
       const { error } = await db.from('trips').update({ expenses: updatedExpenses }).eq('id', tripId);
       if (error) { alert('新增記帳失敗：' + error.message); return; }
+      selectedChartCurrency = currency;
       loadAllData();
     }
 
@@ -806,9 +1015,25 @@
       loadAllData();
     }
 
-    // ==================== 家人的待辦（未完成/已完成/全部＋通用分類） ====================
-    function setTodoFilter(mode) {
-      todoFilter = mode;
+    // ==================== 3. 家人的待辦（狀態＋成員＋8大分類雙層篩選） ====================
+    function setTodoStatusFilter(mode) {
+      todoStatusFilter = mode;
+      renderTodosSection();
+    }
+
+    function setTodoMemberFilter(member) {
+      todoMemberFilter = member;
+      document.querySelectorAll('#todo-member-filters button').forEach(b => {
+        b.classList.toggle('pill-active', b.dataset.member === member);
+      });
+      renderTodosSection();
+    }
+
+    function setTodoCatFilter(cat) {
+      todoCatFilter = cat;
+      document.querySelectorAll('#todo-cat-filters button').forEach(b => {
+        b.classList.toggle('pill-active', b.dataset.cat === cat);
+      });
       renderTodosSection();
     }
 
@@ -822,27 +1047,32 @@
       document.getElementById('todo-filter-all').textContent = `全部 ${totalCount}`;
 
       ['pending', 'completed', 'all'].forEach(mode => {
-        document.getElementById(`todo-filter-${mode}`).className = todoFilter === mode
+        document.getElementById(`todo-filter-${mode}`).className = todoStatusFilter === mode
           ? 'pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold'
           : 'pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]';
       });
 
       const filtered = allTodos.filter(td => {
-        if (todoFilter === 'pending') return !td.is_completed;
-        if (todoFilter === 'completed') return td.is_completed;
-        return true;
+        const matchStatus = todoStatusFilter === 'all' ? true : (todoStatusFilter === 'pending' ? !td.is_completed : td.is_completed);
+        const assignees = normalizeMembers(td.assignee);
+        const matchMember = todoMemberFilter === 'ALL' || assignees.includes(todoMemberFilter);
+        const normalizedCat = (td.category === '伴手禮' || td.category === '伴手禮採買') ? '購物伴手禮' : (td.category || '其他');
+        const matchCat = todoCatFilter === 'ALL' || normalizedCat === todoCatFilter;
+        return matchStatus && matchMember && matchCat;
       });
 
       const container = document.getElementById('todos-container');
       if (!filtered.length) {
-        container.innerHTML = `<p class="text-sm text-[#8C7A6B]">這個分類目前沒有待辦事項喔！</p>`;
+        container.innerHTML = `<p class="text-sm text-[#8C7A6B]">目前這個篩選條件下沒有待辦事項喔！</p>`;
         return;
       }
 
       container.innerHTML = filtered.map(td => {
         const assignees = normalizeMembers(td.assignee);
         const avatarsHtml = assignees.map(name => `<span class="inline-flex items-center gap-1">${getCuteAvatarSVG(name, 18)}<span>${name}</span></span>`).join('、');
-        const catBadge = td.category ? `<span class="bg-[#F3E5D8] text-[#5C4F42] px-2 py-0.5 rounded-full text-[11px] font-bold mr-1.5">${td.category}</span>` : '';
+        const normalizedCat = (td.category === '伴手禮' || td.category === '伴手禮採買') ? '購物伴手禮' : (td.category || '其他');
+        const badgeStyle = todoCatStyle[normalizedCat] || todoCatStyle['其他'];
+        const catBadge = `<span class="${badgeStyle} px-2.5 py-0.5 rounded-full text-[11px] font-bold mr-1.5 inline-block">${normalizedCat}</span>`;
         return `
           <div class="cream-card px-5 py-4 flex items-center justify-between gap-3 ${td.is_completed ? 'opacity-60' : ''}">
             <div class="flex items-center gap-3.5 flex-1">
@@ -1091,7 +1321,7 @@
       document.getElementById('td-modal-title').textContent = '新增家庭待辦';
       document.getElementById('td-id').value = '';
       document.getElementById('td-title').value = '';
-      document.getElementById('td-category').value = '票券訂位';
+      document.getElementById('td-category').value = '購物伴手禮';
       setSelectedMemberPills('td-member-pills', ['安姊']);
       document.getElementById('td-date').value = '';
       document.getElementById('td-notes').value = '';
@@ -1104,7 +1334,8 @@
       document.getElementById('td-modal-title').textContent = '編輯家庭待辦';
       document.getElementById('td-id').value = td.id;
       document.getElementById('td-title').value = td.title;
-      document.getElementById('td-category').value = td.category || '票券訂位';
+      const normalizedCat = (td.category === '伴手禮' || td.category === '伴手禮採買') ? '購物伴手禮' : (td.category || '其他');
+      document.getElementById('td-category').value = normalizedCat;
       setSelectedMemberPills('td-member-pills', td.assignee);
       document.getElementById('td-date').value = td.due_date || '';
       document.getElementById('td-notes').value = td.notes || '';
