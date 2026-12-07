@@ -369,4 +369,829 @@
         <!-- 通用分類標籤 -->
         <div>
           <label class="block font-bold mb-1">待辦類型</label>
-          <select id="td-category" class="w-full border border-[#5C4F42] rounded-xl px-
+          <select id="td-category" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+            <option value="票券訂位">票券 / 餐廳訂位</option>
+            <option value="伴手禮採買">伴手禮 / 購物採買</option>
+            <option value="證件行李">證件 / 行李準備</option>
+            <option value="生活雜事">生活雜事 / 繳費預約</option>
+          </select>
+        </div>
+
+        <!-- 多人複選負責人 -->
+        <div>
+          <label class="block font-bold mb-1.5">負責人 <span class="text-xs font-normal text-[#8C7A6B]">（可複選多位）</span></label>
+          <div id="td-member-pills" class="flex flex-wrap gap-1.5">
+            <span onclick="toggleMemberPill(this)" data-val="安姊" class="member-check-pill"><span class="avatar-slot" data-member="安姊" data-size="22"></span> 安姊</span>
+            <span onclick="toggleMemberPill(this)" data-val="媽媽" class="member-check-pill"><span class="avatar-slot" data-member="媽媽" data-size="22"></span> 媽媽</span>
+            <span onclick="toggleMemberPill(this)" data-val="爸爸" class="member-check-pill"><span class="avatar-slot" data-member="爸爸" data-size="22"></span> 爸爸</span>
+            <span onclick="toggleMemberPill(this)" data-val="弟弟" class="member-check-pill"><span class="avatar-slot" data-member="弟弟" data-size="22"></span> 弟弟</span>
+            <span onclick="toggleMemberPill(this)" data-val="全家" class="member-check-pill"><span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全家</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold mb-1">期限日期（選填，前一天 LINE 提醒）</label>
+          <input type="date" id="td-date" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+        </div>
+
+        <div>
+          <label class="block font-bold mb-1">備註細節（選填）</label>
+          <input type="text" id="td-notes" placeholder="例如：訂位代號、班次時間、或購買數量規格" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3">
+          <button type="button" onclick="closeModal('todo-modal')" class="pill-btn px-4 py-1.5 bg-white">取消</button>
+          <button type="submit" class="pill-btn bg-[#F5D5CB] px-5 py-1.5 font-bold">儲存待辦</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://fdyfyzhqswkfuyupygkc.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_HBkTzh6y7WPWfDxIijGA2Q_FITqVknZ';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentYear = 2027;
+    let currentMonth = 1; // 1 代表 2月
+    let selectedMember = 'ALL';
+    let selectedCategory = 'ALL';
+    let tripFilter = 'upcoming';
+    let selectedTripId = null;
+    let todoFilter = 'pending';
+
+    let allEvents = [];
+    let allTrips = [];
+    let allTodos = [];
+
+    // ==================== 1. 清晰圓潤粉彩手繪小動物（加粗線條與高對比五官，縮小也超清楚） ====================
+    function getCuteAvatarSVG(member, size = 24) {
+      const s = `width="${size}" height="${size}" class="inline-block shrink-0"`;
+      if (member === '安姊') {
+        // 🐯 奶油橘小老虎
+        return `<svg ${s} viewBox="0 0 36 36" fill="none">
+          <circle cx="9.5" cy="11" r="3.8" fill="#F8B478"/>
+          <circle cx="26.5" cy="11" r="3.8" fill="#F8B478"/>
+          <ellipse cx="18" cy="20.5" rx="12.5" ry="11" fill="#FAD28E"/>
+          <path d="M18 10.5V14.5M15.5 12H20.5" stroke="#8C4A1C" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M5.8 18.5H9M27 18.5H30.2" stroke="#8C4A1C" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="13.2" cy="18.8" r="1.6" fill="#4A3C31"/>
+          <circle cx="22.8" cy="18.8" r="1.6" fill="#4A3C31"/>
+          <circle cx="10.2" cy="22" r="2.1" fill="#F08B82" opacity="0.7"/>
+          <circle cx="25.8" cy="22" r="2.1" fill="#F08B82" opacity="0.7"/>
+          <ellipse cx="18" cy="23.5" rx="3.8" ry="2.7" fill="#FFFDF9"/>
+          <path d="M16.8 22.2H19.2L18 23.6Z" fill="#D96B63"/>
+          <path d="M16.2 25C17 25.8 18 25 18 24.3C18 25 19 25.8 19.8 25" stroke="#4A3C31" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (member === '媽媽') {
+        // 🐶 奶茶垂耳狗狗
+        return `<svg ${s} viewBox="0 0 36 36" fill="none">
+          <ellipse cx="7.5" cy="21" rx="4" ry="6.8" transform="rotate(12 7.5 21)" fill="#C6A17E"/>
+          <ellipse cx="28.5" cy="21" rx="4" ry="6.8" transform="rotate(-12 28.5 21)" fill="#C6A17E"/>
+          <ellipse cx="18" cy="19.8" rx="11.5" ry="10.5" fill="#EFE0CC"/>
+          <circle cx="13.2" cy="18.5" r="1.6" fill="#4A3C31"/>
+          <circle cx="22.8" cy="18.5" r="1.6" fill="#4A3C31"/>
+          <circle cx="10.6" cy="21.5" r="2" fill="#F08B82" opacity="0.7"/>
+          <circle cx="25.4" cy="21.5" r="2" fill="#F08B82" opacity="0.7"/>
+          <ellipse cx="18" cy="22.5" rx="3.8" ry="2.6" fill="#FFFDF9"/>
+          <ellipse cx="18" cy="21.4" rx="1.9" ry="1.3" fill="#5C4534"/>
+          <path d="M16.4 23.6C17.1 24.4 18 23.6 18 23C18 23.6 18.9 24.4 19.6 23.6" stroke="#4A3C31" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>`;
+      }
+      if (member === '爸爸') {
+        // 🐮 牛奶斑點小牛
+        return `<svg ${s} viewBox="0 0 36 36" fill="none">
+          <path d="M10.8 11C9.2 7.6 11.4 5.8 13 8" stroke="#C9A57C" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M25.2 11C26.8 7.6 24.6 5.8 23 8" stroke="#C9A57C" stroke-width="2.6" stroke-linecap="round"/>
+          <ellipse cx="7.5" cy="15" rx="3.1" ry="2" transform="rotate(-15 7.5 15)" fill="#E2D6C5"/>
+          <ellipse cx="28.5" cy="15" rx="3.1" ry="2" transform="rotate(15 28.5 15)" fill="#E2D6C5"/>
+          <ellipse cx="18" cy="20.2" rx="11.5" ry="10.5" fill="#F4EFE6"/>
+          <path d="M21.5 10.5C24.8 11.6 26.8 13.8 25.4 16.4C23.9 17.2 21.2 14.8 21.5 10.5Z" fill="#8C7765"/>
+          <circle cx="13.2" cy="18.2" r="1.6" fill="#4A3C31"/>
+          <circle cx="22.8" cy="18.2" r="1.6" fill="#4A3C31"/>
+          <ellipse cx="18" cy="23.2" rx="6" ry="3.8" fill="#F7BDB6"/>
+          <circle cx="15.6" cy="23" r="1.1" fill="#8C4A1C"/>
+          <circle cx="20.4" cy="23" r="1.1" fill="#8C4A1C"/>
+        </svg>`;
+      }
+      if (member === '弟弟') {
+        // 🐵 焦糖可愛小猴子
+        return `<svg ${s} viewBox="0 0 36 36" fill="none">
+          <circle cx="6.2" cy="19" r="3.8" fill="#BA885C"/>
+          <circle cx="6.2" cy="19" r="2" fill="#F8DEC2"/>
+          <circle cx="29.8" cy="19" r="3.8" fill="#BA885C"/>
+          <circle cx="29.8" cy="19" r="2" fill="#F8DEC2"/>
+          <ellipse cx="18" cy="19.5" rx="11.2" ry="10.5" fill="#BA885C"/>
+          <path d="M18 13.5C15.5 11.5 10.5 13 10.5 17.5C10.5 20 12 21 12 22.5C12 25.5 14.8 27.5 18 27.5C21.2 27.5 24 25.5 24 22.5C24 21 25.5 20 25.5 17.5C25.5 13 20.5 11.5 18 13.5Z" fill="#FBE1C2"/>
+          <circle cx="13.8" cy="18.2" r="1.6" fill="#4A3C31"/>
+          <circle cx="22.2" cy="18.2" r="1.6" fill="#4A3C31"/>
+          <circle cx="11" cy="21" r="2" fill="#F08B82" opacity="0.7"/>
+          <circle cx="25" cy="21" r="2" fill="#F08B82" opacity="0.7"/>
+          <path d="M15.6 23.2C16.7 24.6 19.3 24.6 20.4 23.2" stroke="#4A3C31" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>`;
+      }
+      // 全家：四隻小動物並排不重疊，每隻都清晰可愛
+      return `<span class="inline-flex items-center gap-0.5">
+        ${getCuteAvatarSVG('安姊', size)}
+        ${getCuteAvatarSVG('媽媽', size)}
+        ${getCuteAvatarSVG('爸爸', size)}
+        ${getCuteAvatarSVG('弟弟', size)}
+      </span>`;
+    }
+
+    const lineIcons = {
+      calendar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+      check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/></svg>`,
+      fitness: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11M6.5 17.5h11"/><rect x="3" y="8" width="3" height="8" rx="1"/><rect x="18" y="8" width="3" height="8" rx="1"/><line x1="6" y1="12" x2="18" y2="12"/></svg>`,
+      work: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="3" y1="12" x2="21" y2="12"/></svg>`,
+      study: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>`,
+      travel: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>`,
+      medical: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
+      food: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`,
+      anniversary: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M12 7v4"/><path d="M12 3h.01"/></svg>`,
+      other: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+    };
+
+    function hydrateStaticIcons() {
+      document.querySelectorAll('.avatar-slot').forEach(el => {
+        const member = el.dataset.member;
+        const size = parseInt(el.dataset.size || '24', 10);
+        el.innerHTML = getCuteAvatarSVG(member, size);
+      });
+      document.querySelectorAll('.avatar-group-all').forEach(el => {
+        el.innerHTML = getCuteAvatarSVG('全家', 24);
+      });
+      document.getElementById('header-avatars').innerHTML = getCuteAvatarSVG('全家', 26);
+      document.querySelectorAll('.icon-slot').forEach(el => {
+        const key = el.dataset.icon;
+        if (lineIcons[key]) el.innerHTML = lineIcons[key];
+      });
+    }
+
+    // 運動減脂改為暖杏桃橘色，醫療維持鼠尾草綠
+    const categoryColors = {
+      '運動減脂': 'bg-[#FDE4D2] text-[#7A4424]',
+      '工作': 'bg-[#E6E0F2] text-[#3E2D60]',
+      '學習': 'bg-[#FCF0C8] text-[#5C491A]',
+      '家庭旅行': 'bg-[#D9ECEF] text-[#1E3F45]',
+      '醫療': 'bg-[#DCEAD6] text-[#244220]',
+      '美食聚餐': 'bg-[#F7DCDC] text-[#602D2D]',
+      '紀念日': 'bg-[#F2DFEB] text-[#552945]',
+      '其他': 'bg-[#EFECE6] text-[#4A3C31]'
+    };
+
+    function normalizeMembers(m) {
+      if (Array.isArray(m)) return m;
+      if (typeof m === 'string' && m.length > 0) return [m];
+      return ['全家'];
+    }
+
+    async function loadAllData() {
+      const { data: events } = await db.from('events').select('*').order('start_time', { ascending: true });
+      allEvents = events || [];
+      renderCalendar();
+
+      const { data: trips } = await db.from('trips').select('*').order('start_date', { ascending: true });
+      allTrips = trips || [];
+      renderTripsSection();
+
+      const { data: todos } = await db.from('todos').select('*').order('is_completed', { ascending: true }).order('due_date', { ascending: true });
+      allTodos = todos || [];
+      renderTodosSection();
+    }
+
+    // ==================== 家庭月曆渲染 ====================
+    function renderCalendar() {
+      document.getElementById('current-month-label').textContent = `${currentYear} / ${currentMonth + 1}月`;
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.innerHTML += `<div class="min-h-[112px] bg-[#FAF6F0]/50 p-1.5"></div>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const isToday = dateStr === todayStr;
+
+        const dayEvents = allEvents.filter(ev => {
+          const matchDate = ev.event_date === dateStr;
+          const evMembers = normalizeMembers(ev.member);
+          const matchMember = selectedMember === 'ALL' || evMembers.includes(selectedMember);
+          const matchCat = selectedCategory === 'ALL' || ev.category === selectedCategory;
+          return matchDate && matchMember && matchCat;
+        });
+
+        const badgesHtml = dayEvents.map(ev => {
+          const color = categoryColors[ev.category] || categoryColors['其他'];
+          const timeText = ev.start_time ? `${ev.start_time} ` : '';
+          return `<div onclick="openEditEventModal('${ev.id}')" title="${ev.title}${ev.notes ? ' - ' + ev.notes : ''}（點擊編輯）" class="cursor-pointer hover:opacity-85 text-[12px] px-2.5 py-0.5 rounded-full truncate mb-1 font-bold flex items-center ${color}">
+            <span class="truncate">${timeText}${ev.title}</span>
+          </div>`;
+        }).join('');
+
+        grid.innerHTML += `
+          <div class="day-cell">
+            <div class="flex justify-between items-center mb-1">
+              <span class="en-font inline-flex items-center justify-center w-6 h-6 text-xs font-bold rounded-full ${isToday ? 'bg-[#F5D5CB] text-[#4A3C31]' : ''}">${day}</span>
+              <button onclick="openAddEventModal('${dateStr}')" title="在這天新增行程" class="text-xs text-[#B5A595] hover:text-[#4A3C31] px-1 font-bold">+</button>
+            </div>
+            <div>${badgesHtml}</div>
+          </div>`;
+      }
+    }
+
+    // ==================== 我們的旅行（雙欄設計＋即將出發/過去的旅行＋簡易旅行記帳） ====================
+    function setTripFilter(mode) {
+      tripFilter = mode;
+      document.getElementById('trip-filter-upcoming').className = mode === 'upcoming'
+        ? 'pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold'
+        : 'pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]';
+      document.getElementById('trip-filter-past').className = mode === 'past'
+        ? 'pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold'
+        : 'pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]';
+      selectedTripId = null;
+      renderTripsSection();
+    }
+
+    function selectTrip(id) {
+      selectedTripId = id;
+      renderTripsSection();
+    }
+
+    function renderTripsSection() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const filtered = allTrips.filter(t => {
+        const end = new Date(t.end_date + 'T00:00:00');
+        return tripFilter === 'upcoming' ? end >= today : end < today;
+      });
+
+      const sidebar = document.getElementById('trips-sidebar');
+      const detailPanel = document.getElementById('trip-detail-panel');
+
+      if (!filtered.length) {
+        sidebar.innerHTML = `<p class="text-sm text-[#8C7A6B]">這個分類目前沒有旅行記錄喔！</p>`;
+        detailPanel.innerHTML = '';
+        return;
+      }
+
+      if (!selectedTripId || !filtered.some(t => t.id === selectedTripId)) {
+        selectedTripId = filtered[0].id;
+      }
+
+      sidebar.innerHTML = filtered.map(t => {
+        const start = new Date(t.start_date + 'T00:00:00');
+        const end = new Date(t.end_date + 'T00:00:00');
+        const duration = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        const isSelected = t.id === selectedTripId;
+        return `
+          <div onclick="selectTrip('${t.id}')" class="cursor-pointer rounded-3xl p-4 border-[1.8px] transition ${isSelected ? 'bg-[#D9ECEF] border-[#5C4F42] shadow-[0_3px_0_#5C4F42]' : 'bg-[#FFFDF9] border-[#D8CFC2] hover:border-[#8C7A6B]'}">
+            <p class="en-font text-xs text-[#6B7A82] mb-1">${t.start_date} — ${t.end_date}</p>
+            <h4 class="text-lg font-bold">${t.title}</h4>
+            <p class="text-xs text-[#6B5D4F] mt-0.5">${t.destination} ・ ${duration} 天</p>
+          </div>
+        `;
+      }).join('');
+
+      const activeTrip = filtered.find(t => t.id === selectedTripId);
+      renderTripDetail(activeTrip);
+    }
+
+    function renderTripDetail(t) {
+      const detailPanel = document.getElementById('trip-detail-panel');
+      if (!t) return;
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const start = new Date(t.start_date + 'T00:00:00');
+      const end = new Date(t.end_date + 'T00:00:00');
+      const diffDays = Math.ceil((start - today) / (1000 * 60 * 60 * 24));
+      const duration = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+      const nights = Math.max(0, duration - 1);
+      const badgeText = diffDays > 0 ? `還有 ${diffDays} 天出發` : (diffDays === 0 ? '今天出發！' : '美好回憶');
+
+      const members = normalizeMembers(t.members);
+      const membersHtml = members.map(m => `
+        <span class="inline-flex items-center gap-1.5 bg-[#FAF6F0] px-2.5 py-1 rounded-full text-xs font-bold border border-[#E5DDD0]">
+          ${getCuteAvatarSVG(m, 20)} ${m}
+        </span>
+      `).join('');
+
+      // 處理旅行簡易記帳
+      const expenses = Array.isArray(t.expenses) ? t.expenses : [];
+      const totalsByCurrency = {};
+      expenses.forEach(item => {
+        const cur = item.currency || 'TWD';
+        totalsByCurrency[cur] = (totalsByCurrency[cur] || 0) + Number(item.amount || 0);
+      });
+      const summaryBadges = Object.keys(totalsByCurrency).length > 0
+        ? Object.entries(totalsByCurrency).map(([cur, sum]) => `<span class="bg-[#FCF0C8] text-[#5C491A] px-3 py-1 rounded-full text-xs font-bold border border-[#D9C68E]">${cur} ${sum.toLocaleString()}</span>`).join(' ')
+        : `<span class="text-xs text-[#8C7A6B]">尚未記錄花費</span>`;
+
+      const expensesRowsHtml = expenses.map((ex, idx) => `
+        <div class="flex items-center justify-between py-2 border-b border-[#EFE8DC] last:border-none text-xs">
+          <div class="flex items-center gap-2">
+            ${getCuteAvatarSVG(ex.payer || '安姊', 20)}
+            <span class="font-bold">${ex.item}</span>
+            <span class="text-[#8C7A6B]">(${ex.payer || '安姊'}付)</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="en-font font-bold text-[#4A3C31]">${ex.currency} ${Number(ex.amount).toLocaleString()}</span>
+            <button onclick="deleteTripExpense('${t.id}', ${idx})" class="text-[#B5A595] hover:text-red-500">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      detailPanel.innerHTML = `
+        <div class="space-y-4">
+          <!-- 主旅行大卡片 -->
+          <div class="cream-card p-6 space-y-4">
+            <div class="flex justify-between items-start">
+              <span class="text-xs font-bold bg-[#D9ECEF] text-[#1E3F45] px-3.5 py-1 rounded-full">${badgeText}</span>
+              <div class="flex gap-2">
+                <button onclick="openEditTripModal('${t.id}')" class="pill-btn bg-white px-3.5 py-1 text-xs font-bold">編輯</button>
+                <button onclick="deleteTrip('${t.id}', '${t.title}')" class="pill-btn bg-white px-3.5 py-1 text-xs text-[#8C7A6B] hover:text-red-500">刪除</button>
+              </div>
+            </div>
+            <div>
+              <h3 class="text-2xl font-bold">${t.title}</h3>
+              <p class="text-sm text-[#6B5D4F] underline mt-1">${t.destination}</p>
+              <p class="en-font text-sm text-[#4A3C31] mt-1.5 font-bold">${t.start_date} — ${t.end_date} ・ ${duration} 天 ${nights} 夜</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">${membersHtml}</div>
+          </div>
+
+          <!-- 航班/交通 與 住宿 雙面板 -->
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="rounded-3xl p-5 bg-[#E6EFF5] border border-[#C5D8E6]">
+              <p class="font-bold text-sm mb-1.5">航班 / 交通</p>
+              <p class="text-xs leading-relaxed text-[#4A3C31]">${t.transport_info || '尚未填寫'}</p>
+            </div>
+            <div class="rounded-3xl p-5 bg-[#F9E6E0] border border-[#E6C7BE]">
+              <p class="font-bold text-sm mb-1.5">住宿</p>
+              <p class="text-xs leading-relaxed text-[#4A3C31]">${t.accommodation_info || '尚未填寫'}</p>
+            </div>
+          </div>
+
+          <!-- 重點行程＆必買備忘（若有填寫則顯示） -->
+          ${t.itinerary_notes ? `
+          <div class="rounded-3xl p-5 bg-[#F4F7EE] border border-[#D4DEC2]">
+            <p class="font-bold text-sm mb-1">重點行程＆採買備忘</p>
+            <p class="text-xs leading-relaxed text-[#4A3C31] whitespace-pre-line">${t.itinerary_notes}</p>
+          </div>` : ''}
+
+          <!-- 簡易旅行記帳面板 -->
+          <div class="cream-card p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h4 class="font-bold text-base">旅行簡易記帳</h4>
+                <div class="flex flex-wrap gap-1">${summaryBadges}</div>
+              </div>
+            </div>
+
+            <!-- 快速新增一筆花費 -->
+            <form onsubmit="addTripExpense(event, '${t.id}')" class="grid grid-cols-12 gap-2 pt-1 text-xs">
+              <input type="text" id="exp-item-${t.id}" required placeholder="項目（如：帝苑蝴蝶酥 / 機場快線）" class="col-span-5 border border-[#5C4F42] rounded-xl px-2.5 py-1.5 bg-white">
+              <select id="exp-cur-${t.id}" class="col-span-2 border border-[#5C4F42] rounded-xl px-1.5 py-1.5 bg-white font-bold">
+                <option value="HKD">HKD</option>
+                <option value="TWD">TWD</option>
+                <option value="CNY">CNY</option>
+                <option value="JPY">JPY</option>
+              </select>
+              <input type="number" id="exp-amt-${t.id}" required placeholder="金額" class="col-span-2 border border-[#5C4F42] rounded-xl px-2 py-1.5 bg-white">
+              <select id="exp-payer-${t.id}" class="col-span-2 border border-[#5C4F42] rounded-xl px-1.5 py-1.5 bg-white">
+                <option value="安姊">安姊</option>
+                <option value="媽媽">媽媽</option>
+                <option value="爸爸">爸爸</option>
+                <option value="弟弟">弟弟</option>
+              </select>
+              <button type="submit" class="col-span-1 bg-[#F5D5CB] border border-[#5C4F42] rounded-xl font-bold hover:opacity-85">+</button>
+            </form>
+
+            <div class="pt-1">${expensesRowsHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function addTripExpense(e, tripId) {
+      e.preventDefault();
+      const trip = allTrips.find(item => item.id === tripId);
+      if (!trip) return;
+      const item = document.getElementById(`exp-item-${tripId}`).value.trim();
+      const currency = document.getElementById(`exp-cur-${tripId}`).value;
+      const amount = Number(document.getElementById(`exp-amt-${tripId}`).value);
+      const payer = document.getElementById(`exp-payer-${tripId}`).value;
+
+      const updatedExpenses = [...(Array.isArray(trip.expenses) ? trip.expenses : []), { item, currency, amount, payer }];
+      const { error } = await db.from('trips').update({ expenses: updatedExpenses }).eq('id', tripId);
+      if (error) { alert('新增記帳失敗：' + error.message); return; }
+      loadAllData();
+    }
+
+    async function deleteTripExpense(tripId, index) {
+      const trip = allTrips.find(item => item.id === tripId);
+      if (!trip) return;
+      const updatedExpenses = [...(trip.expenses || [])];
+      updatedExpenses.splice(index, 1);
+      await db.from('trips').update({ expenses: updatedExpenses }).eq('id', tripId);
+      loadAllData();
+    }
+
+    // ==================== 家人的待辦（未完成/已完成/全部＋通用分類） ====================
+    function setTodoFilter(mode) {
+      todoFilter = mode;
+      renderTodosSection();
+    }
+
+    function renderTodosSection() {
+      const pendingCount = allTodos.filter(td => !td.is_completed).length;
+      const completedCount = allTodos.filter(td => td.is_completed).length;
+      const totalCount = allTodos.length;
+
+      document.getElementById('todo-filter-pending').textContent = `未完成 ${pendingCount}`;
+      document.getElementById('todo-filter-completed').textContent = `已完成 ${completedCount}`;
+      document.getElementById('todo-filter-all').textContent = `全部 ${totalCount}`;
+
+      ['pending', 'completed', 'all'].forEach(mode => {
+        document.getElementById(`todo-filter-${mode}`).className = todoFilter === mode
+          ? 'pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold'
+          : 'pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]';
+      });
+
+      const filtered = allTodos.filter(td => {
+        if (todoFilter === 'pending') return !td.is_completed;
+        if (todoFilter === 'completed') return td.is_completed;
+        return true;
+      });
+
+      const container = document.getElementById('todos-container');
+      if (!filtered.length) {
+        container.innerHTML = `<p class="text-sm text-[#8C7A6B]">這個分類目前沒有待辦事項喔！</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(td => {
+        const assignees = normalizeMembers(td.assignee);
+        const avatarsHtml = assignees.map(name => `<span class="inline-flex items-center gap-1">${getCuteAvatarSVG(name, 18)}<span>${name}</span></span>`).join('、');
+        const catBadge = td.category ? `<span class="bg-[#F3E5D8] text-[#5C4F42] px-2 py-0.5 rounded-full text-[11px] font-bold mr-1.5">${td.category}</span>` : '';
+        return `
+          <div class="cream-card px-5 py-4 flex items-center justify-between gap-3 ${td.is_completed ? 'opacity-60' : ''}">
+            <div class="flex items-center gap-3.5 flex-1">
+              <input type="checkbox" ${td.is_completed ? 'checked' : ''} onchange="toggleTodo('${td.id}', ${td.is_completed})" class="w-5 h-5 accent-[#E89B8B] cursor-pointer shrink-0 rounded">
+              <div onclick="openEditTodoModal('${td.id}')" class="cursor-pointer flex-1">
+                <p class="font-bold text-base hover:text-[#C97A7E] transition ${td.is_completed ? 'line-through' : ''}">
+                  ${catBadge}${td.title}
+                </p>
+                <p class="text-xs text-[#C97A7E] flex flex-wrap items-center gap-1.5 mt-1 font-bold">
+                  ${td.due_date ? `<span>期限 ${td.due_date} ・</span>` : ''}
+                  ${avatarsHtml}
+                  ${td.notes ? `<span class="text-[#8C7A6B] font-normal">（${td.notes}）</span>` : ''}
+                </p>
+              </div>
+            </div>
+            <div class="flex gap-3 shrink-0">
+              <button onclick="openEditTodoModal('${td.id}')" class="text-xs font-bold text-[#6B8EAE] hover:underline">編輯</button>
+              <button onclick="deleteTodo('${td.id}')" class="text-xs text-[#9E8E7E] hover:text-red-500">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 多選小藥丸通用控制 ====================
+    function toggleMemberPill(el) {
+      el.classList.toggle('selected');
+    }
+
+    function setSelectedMemberPills(containerId, membersArray) {
+      const list = normalizeMembers(membersArray);
+      document.querySelectorAll(`#${containerId} .member-check-pill`).forEach(pill => {
+        pill.classList.toggle('selected', list.includes(pill.dataset.val));
+      });
+    }
+
+    function getSelectedMemberPills(containerId) {
+      const selected = [];
+      document.querySelectorAll(`#${containerId} .member-check-pill.selected`).forEach(pill => {
+        selected.push(pill.dataset.val);
+      });
+      return selected.length > 0 ? selected : ['安姊'];
+    }
+
+    // ==================== 行程彈跳視窗 ====================
+    function openAddEventModal(defaultDate = '') {
+      document.getElementById('ev-modal-title').textContent = '新增行程';
+      document.getElementById('ev-id').value = '';
+      document.getElementById('ev-title').value = '';
+      document.getElementById('ev-date').value = defaultDate || `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
+      document.getElementById('ev-time').value = '';
+      setSelectedMemberPills('ev-member-pills', ['安姊']);
+      document.getElementById('ev-category').value = '家庭旅行';
+      document.getElementById('ev-location').value = '';
+      document.getElementById('ev-notes').value = '';
+      document.getElementById('ev-delete-btn').classList.add('hidden');
+      openModal('event-modal');
+    }
+
+    function openEditEventModal(id) {
+      const ev = allEvents.find(item => item.id === id);
+      if (!ev) return;
+      document.getElementById('ev-modal-title').textContent = '編輯行程細節';
+      document.getElementById('ev-id').value = ev.id;
+      document.getElementById('ev-title').value = ev.title;
+      document.getElementById('ev-date').value = ev.event_date;
+      document.getElementById('ev-time').value = ev.start_time || '';
+      setSelectedMemberPills('ev-member-pills', ev.member);
+      document.getElementById('ev-category').value = ev.category;
+      document.getElementById('ev-location').value = ev.location || '';
+      document.getElementById('ev-notes').value = ev.notes || '';
+      document.getElementById('ev-delete-btn').classList.remove('hidden');
+      openModal('event-modal');
+    }
+
+    async function saveEvent(e) {
+      e.preventDefault();
+      const id = document.getElementById('ev-id').value;
+      const timeVal = document.getElementById('ev-time').value;
+      const payload = {
+        title: document.getElementById('ev-title').value,
+        event_date: document.getElementById('ev-date').value,
+        start_time: timeVal || null,
+        is_all_day: !timeVal,
+        member: getSelectedMemberPills('ev-member-pills'),
+        category: document.getElementById('ev-category').value,
+        location: document.getElementById('ev-location').value || null,
+        notes: document.getElementById('ev-notes').value || null
+      };
+
+      const { error } = id
+        ? await db.from('events').update(payload).eq('id', id)
+        : await db.from('events').insert([payload]);
+
+      if (error) { alert('儲存失敗：' + error.message); return; }
+      closeModal('event-modal');
+      loadAllData();
+    }
+
+    async function deleteCurrentEvent() {
+      const id = document.getElementById('ev-id').value;
+      const title = document.getElementById('ev-title').value;
+      if (id && confirm(`確定要刪除「${title}」嗎？`)) {
+        await db.from('events').delete().eq('id', id);
+        closeModal('event-modal');
+        loadAllData();
+      }
+    }
+
+    // ==================== 旅行彈跳視窗 ====================
+    function openAddTripModal() {
+      document.getElementById('tr-modal-title').textContent = '新增旅行計畫';
+      document.getElementById('tr-id').value = '';
+      document.getElementById('tr-title').value = '';
+      document.getElementById('tr-dest').value = '';
+      document.getElementById('tr-start').value = '';
+      document.getElementById('tr-end').value = '';
+      document.getElementById('tr-trans').value = '';
+      document.getElementById('tr-hotel').value = '';
+      document.getElementById('tr-notes').value = '';
+      document.getElementById('tr-segments-wrapper').classList.remove('hidden');
+      document.getElementById('trip-segments-list').innerHTML = '';
+      addSegmentRow();
+      document.getElementById('tr-submit-btn').textContent = '新增並同步月曆';
+      openModal('trip-modal');
+    }
+
+    function openEditTripModal(id) {
+      const t = allTrips.find(item => item.id === id);
+      if (!t) return;
+      document.getElementById('tr-modal-title').textContent = '編輯旅行資訊';
+      document.getElementById('tr-id').value = t.id;
+      document.getElementById('tr-title').value = t.title;
+      document.getElementById('tr-dest').value = t.destination;
+      document.getElementById('tr-start').value = t.start_date;
+      document.getElementById('tr-end').value = t.end_date;
+      document.getElementById('tr-trans').value = t.transport_info || '';
+      document.getElementById('tr-hotel').value = t.accommodation_info || '';
+      document.getElementById('tr-notes').value = t.itinerary_notes || '';
+      document.getElementById('tr-segments-wrapper').classList.add('hidden');
+      document.getElementById('tr-submit-btn').textContent = '儲存旅行設定';
+      openModal('trip-modal');
+    }
+
+    function addSegmentRow() {
+      const list = document.getElementById('trip-segments-list');
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-1.5 items-center seg-row';
+      row.innerHTML = `
+        <input type="date" class="col-span-4 border border-[#5C4F42] rounded-lg px-2 py-1 text-xs seg-start bg-white">
+        <input type="date" class="col-span-4 border border-[#5C4F42] rounded-lg px-2 py-1 text-xs seg-end bg-white">
+        <input type="text" placeholder="地點/標題" class="col-span-3 border border-[#5C4F42] rounded-lg px-2 py-1 text-xs seg-label bg-white">
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-xs text-red-400 font-bold">✕</button>
+      `;
+      list.appendChild(row);
+    }
+
+    async function saveTrip(e) {
+      e.preventDefault();
+      const id = document.getElementById('tr-id').value;
+      const title = document.getElementById('tr-title').value;
+      const destination = document.getElementById('tr-dest').value;
+      const startStr = document.getElementById('tr-start').value;
+      const endStr = document.getElementById('tr-end').value;
+      const payload = {
+        title,
+        destination,
+        start_date: startStr,
+        end_date: endStr,
+        members: ['安姊', '媽媽', '爸爸', '弟弟'],
+        transport_info: document.getElementById('tr-trans').value,
+        accommodation_info: document.getElementById('tr-hotel').value,
+        itinerary_notes: document.getElementById('tr-notes').value || null
+      };
+
+      if (id) {
+        const { error } = await db.from('trips').update(payload).eq('id', id);
+        if (error) { alert('更新旅行失敗：' + error.message); return; }
+      } else {
+        const { error } = await db.from('trips').insert([payload]);
+        if (error) { alert('新增旅行失敗：' + error.message); return; }
+
+        const segRows = document.querySelectorAll('.seg-row');
+        const calendarEvents = [];
+        let hasCustomSegments = false;
+
+        segRows.forEach(row => {
+          const sStart = row.querySelector('.seg-start').value;
+          const sEnd = row.querySelector('.seg-end').value;
+          const sLabel = row.querySelector('.seg-label').value.trim();
+          if (sStart && sEnd && sLabel) {
+            hasCustomSegments = true;
+            let curr = new Date(sStart + 'T00:00:00');
+            const end = new Date(sEnd + 'T00:00:00');
+            while (curr <= end) {
+              const dStr = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}-${String(curr.getDate()).padStart(2, '0')}`;
+              calendarEvents.push({
+                title: sLabel,
+                event_date: dStr,
+                is_all_day: true,
+                member: ['全家'],
+                category: '家庭旅行',
+                location: sLabel
+              });
+              curr.setDate(curr.getDate() + 1);
+            }
+          }
+        });
+
+        if (!hasCustomSegments) {
+          let curr = new Date(startStr + 'T00:00:00');
+          const end = new Date(endStr + 'T00:00:00');
+          while (curr <= end) {
+            const dStr = `${curr.getFullYear()}-${String(curr.getMonth() + 1).padStart(2, '0')}-${String(curr.getDate()).padStart(2, '0')}`;
+            calendarEvents.push({
+              title,
+              event_date: dStr,
+              is_all_day: true,
+              member: ['全家'],
+              category: '家庭旅行',
+              location: destination
+            });
+            curr.setDate(curr.getDate() + 1);
+          }
+        }
+
+        if (calendarEvents.length > 0) {
+          await db.from('events').insert(calendarEvents);
+        }
+      }
+
+      closeModal('trip-modal');
+      loadAllData();
+    }
+
+    async function deleteTrip(id, title) {
+      if (confirm(`確定要刪除旅行卡片「${title}」嗎？`)) {
+        await db.from('trips').delete().eq('id', id);
+        selectedTripId = null;
+        loadAllData();
+      }
+    }
+
+    // ==================== 通用待辦彈跳視窗 ====================
+    function openAddTodoModal() {
+      document.getElementById('td-modal-title').textContent = '新增家庭待辦';
+      document.getElementById('td-id').value = '';
+      document.getElementById('td-title').value = '';
+      document.getElementById('td-category').value = '票券訂位';
+      setSelectedMemberPills('td-member-pills', ['安姊']);
+      document.getElementById('td-date').value = '';
+      document.getElementById('td-notes').value = '';
+      openModal('todo-modal');
+    }
+
+    function openEditTodoModal(id) {
+      const td = allTodos.find(item => item.id === id);
+      if (!td) return;
+      document.getElementById('td-modal-title').textContent = '編輯家庭待辦';
+      document.getElementById('td-id').value = td.id;
+      document.getElementById('td-title').value = td.title;
+      document.getElementById('td-category').value = td.category || '票券訂位';
+      setSelectedMemberPills('td-member-pills', td.assignee);
+      document.getElementById('td-date').value = td.due_date || '';
+      document.getElementById('td-notes').value = td.notes || '';
+      openModal('todo-modal');
+    }
+
+    async function saveTodo(e) {
+      e.preventDefault();
+      const id = document.getElementById('td-id').value;
+      const payload = {
+        title: document.getElementById('td-title').value,
+        category: document.getElementById('td-category').value,
+        assignee: getSelectedMemberPills('td-member-pills'),
+        due_date: document.getElementById('td-date').value || null,
+        notes: document.getElementById('td-notes').value || null
+      };
+      const { error } = id
+        ? await db.from('todos').update(payload).eq('id', id)
+        : await db.from('todos').insert([payload]);
+
+      if (error) { alert('儲存待辦失敗：' + error.message); return; }
+      closeModal('todo-modal');
+      loadAllData();
+    }
+
+    async function toggleTodo(id, currentStatus) {
+      await db.from('todos').update({ is_completed: !currentStatus }).eq('id', id);
+      loadAllData();
+    }
+
+    async function deleteTodo(id) {
+      await db.from('todos').delete().eq('id', id);
+      loadAllData();
+    }
+
+    function switchTab(tab) {
+      ['calendar', 'trips', 'todos'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = t === tab
+          ? 'px-4 py-1.5 rounded-full text-sm font-bold bg-[#F5D5CB] text-[#4A3C31] inline-flex items-center gap-1.5 border border-[#5C4F42]'
+          : 'px-4 py-1.5 rounded-full text-sm font-medium text-[#7A6B5D] inline-flex items-center gap-1.5';
+      });
+    }
+
+    function changeMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      renderCalendar();
+    }
+
+    function goToday() {
+      const now = new Date();
+      currentYear = now.getFullYear();
+      currentMonth = now.getMonth();
+      renderCalendar();
+    }
+
+    function setMemberFilter(member) {
+      selectedMember = member;
+      document.querySelectorAll('#member-filters button').forEach(b => {
+        b.classList.toggle('pill-active', b.dataset.member === member);
+      });
+      renderCalendar();
+    }
+
+    function setCategoryFilter(cat) {
+      selectedCategory = cat;
+      document.querySelectorAll('#category-filters button').forEach(b => {
+        b.classList.toggle('pill-active', b.dataset.cat === cat);
+      });
+      renderCalendar();
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      document.getElementById(id).classList.add('flex');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.getElementById(id).classList.remove('flex');
+    }
+
+    hydrateStaticIcons();
+    loadAllData();
+  </script>
+</body>
+</html>
