@@ -55,7 +55,6 @@
 
     <!-- ==================== 1. 月曆頁面 ==================== -->
     <section id="view-calendar">
-      <!-- 月份控制與新增按鈕 -->
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div class="flex items-center gap-3">
           <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-full bg-[#F3E5D8] border border-[#8C7A6B] font-bold hover:bg-[#EBD6C3]">‹</button>
@@ -100,7 +99,7 @@
     <section id="view-trips" class="hidden">
       <div class="flex items-center justify-between mb-6">
         <div>
-          <p class="text-xs text-[#8C7A6B]">一起出發，把回憶帶回家。</p>
+          <p class="text-xs text-[#8C7A6B]">一起出發，把回憶帶回家。（新增旅行會自動同步到月曆喔！）</p>
           <h2 class="text-2xl font-bold">我們的旅行</h2>
         </div>
         <button onclick="openModal('trip-modal')" class="pill-btn bg-[#F5D5CB] px-5 py-2 text-sm font-bold">+ 新增旅行</button>
@@ -134,7 +133,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block font-bold mb-1">日期</label>
-            <input type="date" id="ev-date" required value="2026-12-03" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
+            <input type="date" id="ev-date" required value="2026-12-07" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
           </div>
           <div>
             <label class="block font-bold mb-1">時間（全天可留空）</label>
@@ -183,11 +182,11 @@
       <form onsubmit="addTrip(event)" class="space-y-3 text-sm">
         <div>
           <label class="block font-bold mb-1">旅行名稱</label>
-          <input type="text" id="tr-title" required placeholder="例如：沖繩五天四夜" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
+          <input type="text" id="tr-title" required placeholder="例如：回港過年(珠海+HK)" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
         </div>
         <div>
           <label class="block font-bold mb-1">目的地</label>
-          <input type="text" id="tr-dest" required placeholder="例如：日本沖繩" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
+          <input type="text" id="tr-dest" required placeholder="例如：HK" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -201,11 +200,11 @@
         </div>
         <div>
           <label class="block font-bold mb-1">航班 / 交通備註</label>
-          <input type="text" id="tr-trans" placeholder="例如：長榮 BR112" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
+          <input type="text" id="tr-trans" placeholder="例如：HX253 11:45~13:55 / HX262 13:30~15:30" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
         </div>
         <div>
           <label class="block font-bold mb-1">住宿飯店</label>
-          <input type="text" id="tr-hotel" placeholder="例如：那霸國際通飯店" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
+          <input type="text" id="tr-hotel" placeholder="例如：香港富強苑 / 珠海御溫泉" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-2">
         </div>
         <div class="flex justify-end gap-2 pt-3">
           <button type="button" onclick="closeModal('trip-modal')" class="pill-btn px-4 py-1.5">取消</button>
@@ -254,7 +253,7 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let currentYear = 2026;
-    let currentMonth = 11; // 0-indexed: 11 代表 12月
+    let currentMonth = 11; // 11 代表 12月
     let selectedMember = 'ALL';
     let selectedCategory = 'ALL';
     let allEvents = [];
@@ -271,7 +270,8 @@
     const memberEmoji = { '安姊': '🐰', '媽媽': '🐱', '爸爸': '🐻', '弟弟': '🐶', '全家': '🏡' };
 
     async function loadAllData() {
-      const { data: events } = await db.from('events').select('*').order('start_time', { ascending: true });
+      const { data: events, error: evErr } = await db.from('events').select('*').order('start_time', { ascending: true });
+      if (evErr) console.error('讀取行程錯誤:', evErr);
       allEvents = events || [];
       renderCalendar();
 
@@ -387,7 +387,7 @@
     async function addEvent(e) {
       e.preventDefault();
       const timeVal = document.getElementById('ev-time').value;
-      await db.from('events').insert([{
+      const { error } = await db.from('events').insert([{
         title: document.getElementById('ev-title').value,
         event_date: document.getElementById('ev-date').value,
         start_time: timeVal || null,
@@ -396,6 +396,7 @@
         category: document.getElementById('ev-category').value,
         location: document.getElementById('ev-location').value || null
       }]);
+      if (error) { alert('新增失敗：' + error.message); return; }
       closeModal('event-modal');
       e.target.reset();
       loadAllData();
@@ -408,17 +409,48 @@
       }
     }
 
+    // 新增旅行時，自動同步把每一天畫進「家庭月曆」！
     async function addTrip(e) {
       e.preventDefault();
-      await db.from('trips').insert([{
-        title: document.getElementById('tr-title').value,
-        destination: document.getElementById('tr-dest').value,
-        start_date: document.getElementById('tr-start').value,
-        end_date: document.getElementById('tr-end').value,
+      const title = document.getElementById('tr-title').value;
+      const destination = document.getElementById('tr-dest').value;
+      const startStr = document.getElementById('tr-start').value;
+      const endStr = document.getElementById('tr-end').value;
+
+      const { error } = await db.from('trips').insert([{
+        title,
+        destination,
+        start_date: startStr,
+        end_date: endStr,
         members: ['安姊', '媽媽', '爸爸', '弟弟'],
         transport_info: document.getElementById('tr-trans').value,
         accommodation_info: document.getElementById('tr-hotel').value
       }]);
+
+      if (error) { alert('新增旅行失敗：' + error.message); return; }
+
+      // 自動生成出發日到回程日的月曆活動色塊
+      const calendarEvents = [];
+      let curr = new Date(startStr + 'T00:00:00');
+      const end = new Date(endStr + 'T00:00:00');
+      while (curr <= end) {
+        const y = curr.getFullYear();
+        const m = String(curr.getMonth() + 1).padStart(2, '0');
+        const d = String(curr.getDate()).padStart(2, '0');
+        calendarEvents.push({
+          title,
+          event_date: `${y}-${m}-${d}`,
+          is_all_day: true,
+          member: '全家',
+          category: '家庭旅行',
+          location: destination
+        });
+        curr.setDate(curr.getDate() + 1);
+      }
+      if (calendarEvents.length > 0) {
+        await db.from('events').insert(calendarEvents);
+      }
+
       closeModal('trip-modal');
       e.target.reset();
       loadAllData();
@@ -433,11 +465,12 @@
 
     async function addTodo(e) {
       e.preventDefault();
-      await db.from('todos').insert([{
+      const { error } = await db.from('todos').insert([{
         title: document.getElementById('td-title').value,
         due_date: document.getElementById('td-date').value || null,
         assignee: document.getElementById('td-assignee').value
       }]);
+      if (error) { alert('新增待辦失敗：' + error.message); return; }
       closeModal('todo-modal');
       e.target.reset();
       loadAllData();
