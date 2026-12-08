@@ -113,6 +113,29 @@
     .day-cell:hover .add-day-btn {
       opacity: 1;
     }
+ /* ================= 手機版專屬響應式排版優化 ================= */
+@media (max-width: 640px) {
+  header { padding-top: 16px !important; padding-bottom: 10px !important; gap: 10px !important; }
+  header > div:first-child { width: 100%; justify-content: space-between; }
+  header h1 { font-size: 1.75rem !important; }
+  header > div:first-child > span { padding: 4px 10px !important; font-size: 12px !important; gap: 6px !important; }
+  header nav { width: 100% !important; display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 4px !important; padding: 4px !important; }
+  header nav button { justify-content: center !important; padding: 7px 4px !important; font-size: 12.5px !important; white-space: nowrap !important; gap: 4px !important; }
+  #member-filters, #category-filters, #todo-member-filters, #todos-sidebar {
+    display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; padding-bottom: 4px !important;
+  }
+  #member-filters > button, #category-filters > button, #todo-member-filters > button, #todos-sidebar > div {
+    flex-shrink: 0 !important; white-space: nowrap !important;
+  }
+  #todos-sidebar > div { padding: 8px 14px !important; gap: 8px !important; }
+  .day-cell { min-height: 82px !important; padding: 5px 2px !important; }
+  .cal-day-num { font-size: 13px !important; width: 22px !important; height: 22px !important; }
+  .day-cell > div:last-child > div { font-size: 10.5px !important; padding: 1px 4px !important; border-radius: 6px !important; line-height: 1.25 !important; }
+  #trip-detail-panel form > select:nth-of-type(2) { grid-column: span 4 / span 4 !important; }
+  #trip-detail-panel form > input[type="number"] { grid-column: span 8 / span 8 !important; }
+  #trip-detail-panel form > select:nth-of-type(3) { grid-column: span 6 / span 6 !important; }
+  #trip-detail-panel form > button[type="submit"] { grid-column: span 6 / span 6 !important; padding: 8px !important; }
+}
   </style>
 </head>
 <body class="min-h-screen pb-16">
