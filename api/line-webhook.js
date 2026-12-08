@@ -36,10 +36,14 @@ async function sbFetch(path, options = {}) {
 }
 
 async function replyLine(replyToken, messages) {
+  const payloadMessages = Array.isArray(messages)
+    ? messages
+    : (typeof messages === 'object' ? [messages] : [{ type: 'text', text: String(messages) }]);
+
   const res = await fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}` },
-    body: JSON.stringify({ replyToken, messages: Array.isArray(messages) ? messages : [{ type: 'text', text: messages }] })
+    body: JSON.stringify({ replyToken, messages: payloadMessages })
   });
   if (!res.ok) {
     console.error('LINE Reply Error:', await res.text());
@@ -50,7 +54,6 @@ function formatMembers(m) {
   return (Array.isArray(m) ? m : (m ? [m] : ['全家'])).join('・');
 }
 
-// 智慧判斷導航目的地（旅行/航班自動導向機場）
 function resolveMapTarget(eventsList) {
   const targetEv = eventsList.find(ev => ev.location && ev.location !== '香港') || eventsList[0];
   const rawText = `${targetEv.title || ''} ${targetEv.location || ''}`;
@@ -64,7 +67,6 @@ function resolveMapTarget(eventsList) {
   return { label: '開啟地圖', query: q };
 }
 
-// 通用多色系日系極簡 Flex 卡片產生器（已修正 backgroundColor 層級）
 function buildCuteCard({ title, subtitle, mainHeading, lines = [], bg = '#FAF7F0', btnBg = '#EFE9DC', button = null, quickReply = null }) {
   const contents = [
     { type: 'text', text: title, weight: 'bold', size: 'md', color: '#3D3127', wrap: true }
