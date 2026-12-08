@@ -36,11 +36,14 @@ async function sbFetch(path, options = {}) {
 }
 
 async function replyLine(replyToken, messages) {
-  await fetch('https://api.line.me/v2/bot/message/reply', {
+  const res = await fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}` },
     body: JSON.stringify({ replyToken, messages: Array.isArray(messages) ? messages : [{ type: 'text', text: messages }] })
   });
+  if (!res.ok) {
+    console.error('LINE Reply Error:', await res.text());
+  }
 }
 
 function formatMembers(m) {
@@ -61,12 +64,12 @@ function resolveMapTarget(eventsList) {
   return { label: '開啟地圖', query: q };
 }
 
-// 通用多色系日系極簡 Flex 卡片產生器
+// 通用多色系日系極簡 Flex 卡片產生器（已修正 backgroundColor 層級）
 function buildCuteCard({ title, subtitle, mainHeading, lines = [], bg = '#FAF7F0', btnBg = '#EFE9DC', button = null, quickReply = null }) {
   const contents = [
-    { type: 'text', text: title, weight: 'bold', size: 'md', color: '#3D3127' }
+    { type: 'text', text: title, weight: 'bold', size: 'md', color: '#3D3127', wrap: true }
   ];
-  if (subtitle) contents.push({ type: 'text', text: subtitle, size: 'xs', color: '#7A6B5D', margin: 'xs' });
+  if (subtitle) contents.push({ type: 'text', text: subtitle, size: 'xs', color: '#7A6B5D', margin: 'xs', wrap: true });
   contents.push({ type: 'separator', margin: 'md', color: '#E6DDD0' });
   if (mainHeading) contents.push({ type: 'text', text: mainHeading, weight: 'bold', size: 'md', color: '#3D3127', margin: 'md', wrap: true });
 
@@ -76,7 +79,11 @@ function buildCuteCard({ title, subtitle, mainHeading, lines = [], bg = '#FAF7F0
 
   if (button) {
     contents.push({
-      type: 'button', style: 'secondary', color: btnBg, height: 'sm', margin: 'lg',
+      type: 'button',
+      style: 'secondary',
+      color: btnBg,
+      height: 'sm',
+      margin: 'lg',
       action: { type: 'uri', label: button.label, uri: button.uri }
     });
   }
@@ -88,8 +95,13 @@ function buildCuteCard({ title, subtitle, mainHeading, lines = [], bg = '#FAF7F0
     altText: `${title}${mainHeading ? '｜' + mainHeading : ''}`,
     contents: {
       type: 'bubble',
-      styles: { body: { backgroundColor: bg } },
-      body: { type: 'box', layout: 'vertical', paddingAll: '20px', contents }
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: bg,
+        paddingAll: '20px',
+        contents
+      }
     }
   };
   if (quickReply) msg.quickReply = quickReply;
