@@ -239,11 +239,11 @@
       </div>
     </section>
 
-    <!-- ==================== 3. 家人的待辦頁面（方案 B 左右雙欄＋輕重緩急自動三區分組） ==================== -->
+    <!-- ==================== 3. 家人的待辦頁面 ==================== -->
     <section id="view-todos" class="hidden">
       <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
         <div class="space-y-1.5">
-          <p class="text-xs text-[#8C7A6B]">有設定期限的未完成待辦，會在前一天透過 LINE 自動提醒負責人。</p>
+          <p class="text-xs text-[#8C7A6B]">有設定期限的未完成待辦，會在前一天透過 LINE 自動提醒成員。</p>
           <h2 class="text-3xl font-bold tracking-wide">家人的待辦</h2>
         </div>
         <button onclick="openAddTodoModal()" class="pill-btn bg-[#F5D5CB] px-5 py-2 text-sm font-bold shadow-sm">+ 新增待辦</button>
@@ -472,7 +472,7 @@
     </div>
   </div>
 
-  <!-- ==================== 彈跳視窗：新增 / 編輯待辦（7大類＋預設＆自訂子標籤＋優先置頂） ==================== -->
+  <!-- ==================== 彈跳視窗：新增 / 編輯待辦（統一用語為「歸屬成員」） ==================== -->
   <div id="todo-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50 overflow-y-auto">
     <div class="cream-card max-w-md w-full p-6 my-8">
       <div class="flex items-center justify-between mb-4">
@@ -503,7 +503,6 @@
           </select>
         </div>
 
-        <!-- 子標籤：預設小藥丸 ＋ 自訂輸入框（可不填，打過一次自動記住） -->
         <div class="bg-[#FAF6F0] p-3 rounded-2xl border border-[#E5DDD0] space-y-2">
           <label class="block font-bold text-xs text-[#5C4F42]">子標籤細分 <span class="font-normal text-[#8C7A6B]">（點選或自己輸入，不填也可以）</span></label>
           <div id="td-subtag-pills" class="flex flex-wrap gap-1.5"></div>
@@ -511,7 +510,7 @@
         </div>
 
         <div>
-          <label class="block font-bold mb-1.5">負責人 <span class="text-xs font-normal text-[#8C7A6B]">（可複選多位）</span></label>
+          <label class="block font-bold mb-1.5">歸屬成員 <span class="text-xs font-normal text-[#8C7A6B]">（可複選多位成員）</span></label>
           <div id="td-member-pills" class="flex flex-wrap gap-1.5">
             <span onclick="toggleMemberPill(this)" data-val="安姊" class="member-check-pill"><span class="avatar-slot" data-member="安姊" data-size="22"></span> 安姊</span>
             <span onclick="toggleMemberPill(this)" data-val="媽媽" class="member-check-pill"><span class="avatar-slot" data-member="媽媽" data-size="22"></span> 媽媽</span>
@@ -666,7 +665,6 @@
       '其他雜支': { icon: 'grid', color: '#B8A99A', bg: 'bg-[#EFECE6]' }
     };
 
-    // ==================== 3. 待辦 7 大分類與預設子標籤設定 ====================
     const todoCategoriesMeta = [
       { key: 'ALL', label: '全部待辦', icon: 'check', bg: 'bg-[#F3ECE1]', text: 'text-[#3D3127]', defaults: [] },
       { key: '購物採買', label: '購物採買', icon: 'bag', bg: 'bg-[#F7DCDC]', text: 'text-[#602D2D]', defaults: ['伴手禮', '個人購物', '日用補貨', '生鮮食材'] },
@@ -1152,7 +1150,7 @@
       loadAllData();
     }
 
-    // ==================== 3. 家人的待辦（左右雙欄＋子標籤自動記憶＋輕重緩急三區分組） ====================
+    // ==================== 3. 家人的待辦 ====================
     function setTodoStatusFilter(mode) {
       todoStatusFilter = mode;
       renderTodosSection();
@@ -1185,7 +1183,6 @@
       const normCat = normalizeTodoCategory(td.category);
       const catMeta = todoCategoriesMeta.find(c => c.key === normCat) || todoCategoriesMeta[todoCategoriesMeta.length - 1];
 
-      // 清理舊標題中重複的【伴手禮】前綴
       const cleanTitle = (td.title || '').replace(/^【[^】]+】\s*/, '');
       const inferredSub = td.sub_tag || ((td.title || '').includes('【伴手禮】') ? '伴手禮' : '');
 
@@ -1237,7 +1234,6 @@
           : 'pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]';
       });
 
-      // 先依「狀態」與「成員」篩選，用來計算左側各分類件數
       const statusAndMemberFiltered = allTodos.filter(td => {
         const matchStatus = todoStatusFilter === 'all' ? true : (todoStatusFilter === 'pending' ? !td.is_completed : td.is_completed);
         const assignees = normalizeMembers(td.assignee);
@@ -1245,7 +1241,6 @@
         return matchStatus && matchMember;
       });
 
-      // 渲染左側 7 大分類導覽欄
       const sidebar = document.getElementById('todos-sidebar');
       sidebar.innerHTML = todoCategoriesMeta.map(cat => {
         const count = cat.key === 'ALL'
@@ -1263,7 +1258,6 @@
         `;
       }).join('');
 
-      // 依選中的大分類過濾右側清單
       const finalItems = todoSelectedCat === 'ALL'
         ? statusAndMemberFiltered
         : statusAndMemberFiltered.filter(td => normalizeTodoCategory(td.category) === todoSelectedCat);
@@ -1277,13 +1271,11 @@
         return;
       }
 
-      // 如果是「已完成」分頁，直接整齊列出即可
       if (todoStatusFilter === 'completed') {
         container.innerHTML = `<div class="space-y-3">${finalItems.map(td => renderTodoCardHtml(td)).join('')}</div>`;
         return;
       }
 
-      // 輕重緩急自動三區分組：1. 緊急/7天內到期(含優先)  2. 排程中(7天後到期)  3. 隨時可做(無期限)
       const urgentList = [];
       const scheduledList = [];
       const flexibleList = [];
@@ -1356,10 +1348,9 @@
       container.innerHTML = html;
     }
 
-    // ==================== 子標籤動態渲染（預設小藥丸 ＋ 自動記憶你自訂過的新標籤） ====================
+    // ==================== 子標籤動態渲染 ====================
     function renderTodoSubtagOptions(categoryKey, currentSubtag = '') {
       const catMeta = todoCategoriesMeta.find(c => c.key === categoryKey) || todoCategoriesMeta[1];
-      // 自動從資料庫已存的待辦中收集同一大類用過的自訂子標籤
       const historicalTags = allTodos
         .filter(td => normalizeTodoCategory(td.category) === categoryKey && td.sub_tag)
         .map(td => td.sub_tag.trim());
@@ -1382,7 +1373,6 @@
 
     function selectSubtagPill(tag) {
       const inputEl = document.getElementById('td-subtag-input');
-      // 再點一次已選中的小藥丸可取消選取
       if (inputEl.value === tag) {
         inputEl.value = '';
       } else {
