@@ -249,7 +249,6 @@
         <button onclick="openAddTodoModal()" class="pill-btn bg-[#F5D5CB] px-5 py-2 text-sm font-bold shadow-sm">+ 新增待辦</button>
       </div>
 
-      <!-- 單排精簡控制列：左側完成狀態切換 ＋ 右側成員快速篩選 -->
       <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div class="flex flex-wrap gap-2">
           <button onclick="setTodoStatusFilter('pending')" id="todo-filter-pending" class="pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold">未完成 0</button>
@@ -275,7 +274,6 @@
         </div>
       </div>
 
-      <!-- 左右雙欄主體：左側 7 大分類導覽 ＋ 右側輕重緩急分組清單 -->
       <div class="grid md:grid-cols-12 gap-6 items-start">
         <div id="todos-sidebar" class="md:col-span-4 space-y-2.5"></div>
         <div id="todos-container" class="md:col-span-8 space-y-5"></div>
@@ -409,7 +407,7 @@
     </div>
   </div>
 
-  <!-- ==================== 彈跳視窗：編輯旅行記帳明細 ==================== -->
+  <!-- ==================== 彈跳視窗：編輯旅行記帳明細（含拆帳狀態與 Remark 備註） ==================== -->
   <div id="expense-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
     <div class="cream-card max-w-md w-full p-6">
       <h3 class="text-xl font-bold mb-4">編輯旅行記帳明細</h3>
@@ -461,6 +459,23 @@
             </select>
           </div>
         </div>
+
+        <!-- 代墊 / 拆帳狀態 -->
+        <div>
+          <label class="block font-bold mb-1">代墊 / 拆帳狀態 <span class="text-xs font-normal text-[#8C7A6B]">（選填）</span></label>
+          <select id="edit-exp-status" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white font-bold">
+            <option value="none">一般支出（無需標記）</option>
+            <option value="pending">待收款（先代墊，家人之後給錢）</option>
+            <option value="settled">已結清（已收到款項）</option>
+          </select>
+        </div>
+
+        <!-- Remark 備註欄位（點開編輯才顯示，列表保持乾淨） -->
+        <div>
+          <label class="block font-bold mb-1">備註 Remark <span class="text-xs font-normal text-[#8C7A6B]">（選填，點開此視窗可查看）</span></label>
+          <textarea id="edit-exp-remark" rows="2" placeholder="例如：先幫媽媽跟弟弟代墊，一人 4,869 元" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white"></textarea>
+        </div>
+
         <div class="flex items-center justify-between pt-3">
           <button type="button" onclick="deleteEditedExpense()" class="text-xs text-red-500 font-bold hover:underline">刪除此筆花費</button>
           <div class="flex gap-2 ml-auto">
@@ -472,7 +487,7 @@
     </div>
   </div>
 
-  <!-- ==================== 彈跳視窗：新增 / 編輯待辦（統一用語為「歸屬成員」） ==================== -->
+  <!-- ==================== 彈跳視窗：新增 / 編輯待辦 ==================== -->
   <div id="todo-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50 overflow-y-auto">
     <div class="cream-card max-w-md w-full p-6 my-8">
       <div class="flex items-center justify-between mb-4">
@@ -653,6 +668,7 @@
       grid: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
       chart: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>`,
       clipboard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>`,
+      note: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
       other: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
     };
 
@@ -967,11 +983,21 @@
 
         const rows = dayList.map(ex => {
           const meta = expenseCatMeta[ex.category] || expenseCatMeta['其他雜支'];
+          // 若有填寫備註或代墊狀態，顯示低調小提示圖示/徽章，詳細文字點開才看
+          const statusBadge = ex.split_status === 'pending'
+            ? `<span class="bg-[#F7DCDC] text-[#783F3F] px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0">待收款</span>`
+            : (ex.split_status === 'settled' ? `<span class="bg-[#DCEAD6] text-[#244220] px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0">已結清</span>` : '');
+          const remarkDot = ex.remark
+            ? `<span title="備註：${ex.remark}（點擊查看或修改）" class="text-[#8C7A6B] inline-flex items-center shrink-0">${lineIcons.note}</span>`
+            : '';
+
           return `
             <div class="flex items-center justify-between py-2.5 border-b border-[#F3ECE1] last:border-none text-sm hover:bg-[#FCF7F0] rounded-lg px-1.5 transition">
-              <div onclick="openEditExpenseModal('${t.id}', ${ex._idx})" title="點擊修改此筆花費" class="cursor-pointer flex items-center gap-2.5 min-w-0 flex-1">
+              <div onclick="openEditExpenseModal('${t.id}', ${ex._idx})" title="${ex.remark ? '備註：' + ex.remark : '點擊查看或編輯明細'}" class="cursor-pointer flex items-center gap-2 min-w-0 flex-1">
                 <span class="w-7 h-7 rounded-lg ${meta.bg} inline-flex items-center justify-center shrink-0 text-[#3D3127]">${lineIcons[meta.icon]}</span>
                 <span class="font-bold text-[#3D3127] truncate hover:text-[#C97A7E]">${ex.item}</span>
+                ${remarkDot}
+                ${statusBadge}
                 <span class="inline-flex items-center gap-1 text-xs text-[#6B5D4F] font-medium shrink-0">${getCuteAvatarSVG(ex.payer || '安姊', 18)} ${ex.payer || '安姊'}</span>
               </div>
               <div class="flex items-center gap-3 shrink-0 ml-2">
@@ -1086,7 +1112,7 @@
       const amount = Number(document.getElementById(`exp-amt-${tripId}`).value);
       const payer = document.getElementById(`exp-payer-${tripId}`).value;
 
-      const updatedExpenses = [...(Array.isArray(trip.expenses) ? trip.expenses : []), { date, category, item, currency, amount, payer }];
+      const updatedExpenses = [...(Array.isArray(trip.expenses) ? trip.expenses : []), { date, category, item, currency, amount, payer, split_status: 'none', remark: '' }];
       const { error } = await db.from('trips').update({ expenses: updatedExpenses }).eq('id', tripId);
       if (error) { alert('新增記帳失敗：' + error.message); return; }
       selectedChartCurrency = currency;
@@ -1106,6 +1132,8 @@
       document.getElementById('edit-exp-cur').value = ex.currency || 'TWD';
       document.getElementById('edit-exp-amt').value = ex.amount || 0;
       document.getElementById('edit-exp-payer').value = ex.payer || '安姊';
+      document.getElementById('edit-exp-status').value = ex.split_status || 'none';
+      document.getElementById('edit-exp-remark').value = ex.remark || '';
       openModal('expense-modal');
     }
 
@@ -1123,7 +1151,9 @@
         item: document.getElementById('edit-exp-item').value.trim(),
         currency: document.getElementById('edit-exp-cur').value,
         amount: Number(document.getElementById('edit-exp-amt').value),
-        payer: document.getElementById('edit-exp-payer').value
+        payer: document.getElementById('edit-exp-payer').value,
+        split_status: document.getElementById('edit-exp-status').value,
+        remark: document.getElementById('edit-exp-remark').value.trim()
       };
 
       const { error } = await db.from('trips').update({ expenses: updatedExpenses }).eq('id', tripId);
