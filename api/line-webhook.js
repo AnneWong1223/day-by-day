@@ -67,7 +67,7 @@ function formatMembers(m) {
   return arr.join('・');
 }
 
-// 解析「快速記一筆」輸入
+// 解析「快速記一筆 / 刪除」輸入
 async function handleQuickAdd(text) {
   const clean = text.trim();
   const todayInfo = getTaiwanDateInfo(0);
@@ -78,6 +78,43 @@ async function handleQuickAdd(text) {
     ? Array.from(new Set(memberMatches.map(s => s.replace('@', ''))))
     : ['安姊'];
   const withoutMembers = clean.replace(/@(安姊|媽媽|爸爸|弟弟|全家)/g, '').trim();
+
+  // 0-1. 刪除行程：刪除行程 2026/12/09 測試明日提醒 或 刪除行程 測試明日提醒
+  if (withoutMembers.startsWith('刪除行程')) {
+    const body = withoutMembers.replace(/^刪除行程\s*/, '');
+    const m = body.match(/^(?:(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s+)?(.+)$/);
+    if (!m || !m[4]) {
+      return '格式小提醒 💡\n請輸入：\n刪除行程 2026/12/09 測試明日提醒\n（不寫日期也可以：刪除行程 測試明日提醒）';
+    }
+    const keyword = m[4].trim();
+    let query = `events?title=ilike.*${encodeURIComponent(keyword)}*`;
+    if (m[2] && m[3]) {
+      const year = m[1] || todayInfo.year;
+      const dateStr = `${year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+      query += `&event_date=eq.${dateStr}`;
+    }
+
+    const deleted = await sbFetch(query, { method: 'DELETE' });
+    if (!deleted || deleted.length === 0) {
+      return `找不到符合「${keyword}」的行程喔 🔍`;
+    }
+    const names = deleted.map(d => `• ${d.event_date} ${d.title}`).join('\n');
+    return `🗑️ 已刪除 ${deleted.length} 筆行程：\n${names}`;
+  }
+
+  // 0-2. 刪除待辦：刪除待辦 買蝴蝶酥
+  if (withoutMembers.startsWith('刪除待辦')) {
+    const keyword = withoutMembers.replace(/^刪除待辦\s*/, '').trim();
+    if (!keyword) {
+      return '格式小提醒 💡\n請輸入：刪除待辦 買蝴蝶酥';
+    }
+    const deleted = await sbFetch(`todos?title=ilike.*${encodeURIComponent(keyword)}*`, { method: 'DELETE' });
+    if (!deleted || deleted.length === 0) {
+      return `找不到符合「${keyword}」的待辦事項喔 🔍`;
+    }
+    const names = deleted.map(d => `• ${d.title}`).join('\n');
+    return `🗑️ 已刪除 ${deleted.length} 筆待辦：\n${names}`;
+  }
 
   // 1. 記行程：行程 2027/02/03 14:30 葵芳逛街 或 行程 02/03 葵芳逛街
   if (withoutMembers.startsWith('行程')) {
@@ -147,7 +184,6 @@ async function handleQuickAdd(text) {
     const item = m[3].trim();
     const payer = members[0] === '全家' ? '安姊' : members[0];
 
-    // 找出最近一筆尚未結束或最新的旅行
     const trips = await sbFetch('trips?select=*&order=start_date.asc');
     if (!trips || trips.length === 0) {
       return '目前網頁上還沒有建立任何旅行喔！先到網站新增一趟旅行吧 ✈️';
@@ -330,7 +366,7 @@ module.exports = async function handler(req, res) {
       if (text === '快速記一筆') {
         await replyLine(ev.replyToken, [{
           type: 'text',
-          text: '✏️ 想記哪一類呢？直接照格式打字傳給我就能秒存進網頁：\n\n1️⃣ 記行程：\n行程 2027/02/03 葵芳逛街 @全家\n\n2️⃣ 記待辦：\n待辦 01/25 預約蝴蝶酥 @安姊\n\n3️⃣ 記旅費：\n記帳 HKD 320 帝苑蝴蝶酥 @安姊',
+          text: '✏️ 想記哪一類呢？直接照格式打字傳給我就能秒存進網頁：\n\n1️⃣ 記行程：\n行程 2027/02/03 葵芳逛街 @全家\n\n2️⃣ 記待辦：\n待辦 01/25 預約蝴蝶酥 @安姊\n\n3️⃣ 記旅費：\n記帳 HKD 320 帝苑蝴蝶酥 @安姊\n\n🗑️ 刪除指令：\n刪除行程 測試明日提醒\n刪除待辦 買蝴蝶酥',
           quickReply: {
             items: [
               { type: 'action', action: { type: 'message', label: '綁定身分設定', text: '綁定身分' } }
@@ -357,7 +393,7 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
-      // 10. 嘗試解析「行程 / 待辦 / 記帳」快速輸入
+      // 10. 嘗試解析「行程 / 待辦 / 記帳 / 刪除」快速輸入
       const quickReplyText = await handleQuickAdd(text);
       if (quickReplyText) {
         await replyLine(ev.replyToken, quickReplyText);
