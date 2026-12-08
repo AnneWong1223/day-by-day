@@ -1,0 +1,14 @@
+name: Daily 20:00 LINE Reminder
+
+on:
+  schedule:
+    # 每天 UTC 12:00 執行 ＝ 台灣時間 (UTC+8) 晚上 20:00
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Vercel Daily Remind API
+        run: curl -s "https://day-by-day-eight-xi.vercel.app/api/daily-remind"
