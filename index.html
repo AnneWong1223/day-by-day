@@ -76,6 +76,27 @@
       font-weight: 700;
       box-shadow: 0 2px 0 #5C4F42;
     }
+    .subtag-pill {
+      border: 1.5px solid #D8CFC2;
+      border-radius: 9999px;
+      padding: 3px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      background-color: #FAF6F0;
+      transition: all 0.12s ease;
+      user-select: none;
+      color: #5C4F42;
+      font-weight: 600;
+    }
+    .subtag-pill:hover {
+      border-color: #8C7A6B;
+    }
+    .subtag-pill.selected {
+      background-color: #FCF0C8;
+      border-color: #5C4F42;
+      color: #3D3127;
+      box-shadow: 0 2px 0 #5C4F42;
+    }
     .day-cell {
       min-height: 114px;
       padding: 10px 8px;
@@ -159,7 +180,7 @@
         </button>
       </div>
 
-      <!-- 分類篩選列（「美食聚餐」改為「聚會」並換上雙人線條圖示） -->
+      <!-- 分類篩選列 -->
       <div class="flex flex-wrap gap-1.5 mb-5" id="category-filters">
         <button onclick="setCategoryFilter('ALL')" data-cat="ALL" class="cat-pill pill-active bg-[#F3ECE1] text-[#3D3127] px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5">所有活動</button>
         <button onclick="setCategoryFilter('運動減脂')" data-cat="運動減脂" class="cat-pill bg-[#FDE4D2] text-[#7A4424] px-3.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5">
@@ -218,74 +239,47 @@
       </div>
     </section>
 
-    <!-- ==================== 3. 家人的待辦頁面 ==================== -->
+    <!-- ==================== 3. 家人的待辦頁面（方案 B 左右雙欄＋輕重緩急自動三區分組） ==================== -->
     <section id="view-todos" class="hidden">
-      <div class="flex flex-wrap items-end justify-between gap-4 mb-4">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
         <div class="space-y-1.5">
-          <p class="text-xs text-[#8C7A6B]">一起把生活的大小事、訂位票券與購物清單好好完成。</p>
+          <p class="text-xs text-[#8C7A6B]">有設定期限的未完成待辦，會在前一天透過 LINE 自動提醒負責人。</p>
           <h2 class="text-3xl font-bold tracking-wide">家人的待辦</h2>
         </div>
         <button onclick="openAddTodoModal()" class="pill-btn bg-[#F5D5CB] px-5 py-2 text-sm font-bold shadow-sm">+ 新增待辦</button>
       </div>
 
-      <p class="text-xs text-[#8C7A6B] mb-4">有設定期限的未完成待辦，會在前一天透過 LINE 自動提醒負責人。</p>
+      <!-- 單排精簡控制列：左側完成狀態切換 ＋ 右側成員快速篩選 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setTodoStatusFilter('pending')" id="todo-filter-pending" class="pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold">未完成 0</button>
+          <button onclick="setTodoStatusFilter('completed')" id="todo-filter-completed" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">已完成 0</button>
+          <button onclick="setTodoStatusFilter('all')" id="todo-filter-all" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">全部 0</button>
+        </div>
 
-      <div class="flex flex-wrap gap-2 mb-3">
-        <button onclick="setTodoStatusFilter('pending')" id="todo-filter-pending" class="pill-btn pill-active bg-white px-4 py-1.5 text-sm font-bold">未完成 0</button>
-        <button onclick="setTodoStatusFilter('completed')" id="todo-filter-completed" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">已完成 0</button>
-        <button onclick="setTodoStatusFilter('all')" id="todo-filter-all" class="pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]">全部 0</button>
+        <div class="flex flex-wrap gap-1.5" id="todo-member-filters">
+          <button onclick="setTodoMemberFilter('ALL')" data-member="ALL" class="pill-btn pill-active bg-white px-3 py-1 text-xs font-bold">全部人</button>
+          <button onclick="setTodoMemberFilter('安姊')" data-member="安姊" class="pill-btn bg-white px-2.5 py-1 text-xs inline-flex items-center gap-1 font-bold">
+            <span class="avatar-slot" data-member="安姊" data-size="20"></span> 安姊
+          </button>
+          <button onclick="setTodoMemberFilter('媽媽')" data-member="媽媽" class="pill-btn bg-white px-2.5 py-1 text-xs inline-flex items-center gap-1 font-bold">
+            <span class="avatar-slot" data-member="媽媽" data-size="20"></span> 媽媽
+          </button>
+          <button onclick="setTodoMemberFilter('爸爸')" data-member="爸爸" class="pill-btn bg-white px-2.5 py-1 text-xs inline-flex items-center gap-1 font-bold">
+            <span class="avatar-slot" data-member="爸爸" data-size="20"></span> 爸爸
+          </button>
+          <button onclick="setTodoMemberFilter('弟弟')" data-member="弟弟" class="pill-btn bg-white px-2.5 py-1 text-xs inline-flex items-center gap-1 font-bold">
+            <span class="avatar-slot" data-member="弟弟" data-size="20"></span> 弟弟
+          </button>
+          <button onclick="setTodoMemberFilter('全家')" data-member="全家" class="pill-btn bg-white px-2.5 py-1 text-xs font-bold">🏡 全家</button>
+        </div>
       </div>
 
-      <div class="flex flex-wrap gap-2 mb-3" id="todo-member-filters">
-        <button onclick="setTodoMemberFilter('ALL')" data-member="ALL" class="pill-btn pill-active bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
-          <span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全部成員
-        </button>
-        <button onclick="setTodoMemberFilter('安姊')" data-member="安姊" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
-          <span class="avatar-slot" data-member="安姊" data-size="22"></span> 安姊
-        </button>
-        <button onclick="setTodoMemberFilter('媽媽')" data-member="媽媽" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
-          <span class="avatar-slot" data-member="媽媽" data-size="22"></span> 媽媽
-        </button>
-        <button onclick="setTodoMemberFilter('爸爸')" data-member="爸爸" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
-          <span class="avatar-slot" data-member="爸爸" data-size="22"></span> 爸爸
-        </button>
-        <button onclick="setTodoMemberFilter('弟弟')" data-member="弟弟" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
-          <span class="avatar-slot" data-member="弟弟" data-size="22"></span> 弟弟
-        </button>
-        <button onclick="setTodoMemberFilter('全家')" data-member="全家" class="pill-btn bg-white px-3.5 py-1 text-xs inline-flex items-center gap-1.5 font-bold">
-          <span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全家
-        </button>
+      <!-- 左右雙欄主體：左側 7 大分類導覽 ＋ 右側輕重緩急分組清單 -->
+      <div class="grid md:grid-cols-12 gap-6 items-start">
+        <div id="todos-sidebar" class="md:col-span-4 space-y-2.5"></div>
+        <div id="todos-container" class="md:col-span-8 space-y-5"></div>
       </div>
-
-      <div class="flex flex-wrap gap-1.5 mb-5" id="todo-cat-filters">
-        <button onclick="setTodoCatFilter('ALL')" data-cat="ALL" class="cat-pill pill-active bg-[#F3ECE1] text-[#3D3127] px-3 py-1 text-xs font-bold">所有類型</button>
-        <button onclick="setTodoCatFilter('購物伴手禮')" data-cat="購物伴手禮" class="cat-pill bg-[#F7DCDC] text-[#602D2D] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="bag"></span> 購物伴手禮
-        </button>
-        <button onclick="setTodoCatFilter('票券訂位')" data-cat="票券訂位" class="cat-pill bg-[#D9ECEF] text-[#1E3F45] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="ticket"></span> 票券訂位
-        </button>
-        <button onclick="setTodoCatFilter('證件行李')" data-cat="證件行李" class="cat-pill bg-[#FDE4D2] text-[#7A4424] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="luggage"></span> 證件行李
-        </button>
-        <button onclick="setTodoCatFilter('家務日用')" data-cat="家務日用" class="cat-pill bg-[#DCEAD6] text-[#244220] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="home"></span> 家務日用
-        </button>
-        <button onclick="setTodoCatFilter('繳費預約')" data-cat="繳費預約" class="cat-pill bg-[#F2DFEB] text-[#552945] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="medical"></span> 繳費預約
-        </button>
-        <button onclick="setTodoCatFilter('工作')" data-cat="工作" class="cat-pill bg-[#E6E0F2] text-[#3E2D60] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="work"></span> 工作
-        </button>
-        <button onclick="setTodoCatFilter('學習')" data-cat="學習" class="cat-pill bg-[#FCF0C8] text-[#5C491A] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="study"></span> 學習
-        </button>
-        <button onclick="setTodoCatFilter('其他')" data-cat="其他" class="cat-pill bg-[#EFECE6] text-[#3D3127] px-3 py-1 text-xs font-bold inline-flex items-center gap-1">
-          <span class="icon-slot" data-icon="other"></span> 其他
-        </button>
-      </div>
-
-      <div id="todos-container" class="space-y-3"></div>
     </section>
 
   </main>
@@ -478,29 +472,42 @@
     </div>
   </div>
 
-  <!-- ==================== 彈跳視窗：新增 / 編輯通用家庭待辦 ==================== -->
-  <div id="todo-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
-    <div class="cream-card max-w-md w-full p-6">
-      <h3 id="td-modal-title" class="text-xl font-bold mb-4">新增家庭待辦</h3>
+  <!-- ==================== 彈跳視窗：新增 / 編輯待辦（7大類＋預設＆自訂子標籤＋優先置頂） ==================== -->
+  <div id="todo-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="cream-card max-w-md w-full p-6 my-8">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="td-modal-title" class="text-xl font-bold">新增家庭待辦</h3>
+        <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer bg-[#F7DCDC] text-[#602D2D] px-3 py-1 rounded-full border border-[#C97A7E]">
+          <input type="checkbox" id="td-priority" class="accent-[#C97A7E] w-3.5 h-3.5">
+          <span>⭐ 設為緊急優先</span>
+        </label>
+      </div>
+
       <form onsubmit="saveTodo(event)" class="space-y-3 text-sm">
         <input type="hidden" id="td-id">
         <div>
           <label class="block font-bold mb-1">待辦事項</label>
-          <input type="text" id="td-title" required placeholder="例如：訂位餐廳 / 買高鐵票 / 預約帝苑蝴蝶酥" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+          <input type="text" id="td-title" required placeholder="例如：00:00 預約帝苑蝴蝶酥 / 訂聚餐餐廳" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
         </div>
 
         <div>
-          <label class="block font-bold mb-1">待辦類型</label>
-          <select id="td-category" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
-            <option value="購物伴手禮">購物伴手禮（名產預訂 / 出國必買）</option>
-            <option value="票券訂位">票券訂位（機票 / 車票 / 餐廳）</option>
-            <option value="證件行李">證件行李（護照 / 網卡 / 打包）</option>
-            <option value="家務日用">家務日用（日用品補貨 / 食材採買）</option>
-            <option value="繳費預約">繳費預約（帳單 / 看診預約）</option>
-            <option value="工作">工作</option>
-            <option value="學習">學習</option>
+          <label class="block font-bold mb-1">大分類</label>
+          <select id="td-category" onchange="renderTodoSubtagOptions(this.value)" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white font-bold">
+            <option value="購物採買">購物採買</option>
+            <option value="票券訂位">票券訂位</option>
+            <option value="證件行李">證件行李</option>
+            <option value="醫療健康">醫療健康</option>
+            <option value="生活瑣事">生活瑣事</option>
+            <option value="工作學習">工作學習</option>
             <option value="其他">其他</option>
           </select>
+        </div>
+
+        <!-- 子標籤：預設小藥丸 ＋ 自訂輸入框（可不填，打過一次自動記住） -->
+        <div class="bg-[#FAF6F0] p-3 rounded-2xl border border-[#E5DDD0] space-y-2">
+          <label class="block font-bold text-xs text-[#5C4F42]">子標籤細分 <span class="font-normal text-[#8C7A6B]">（點選或自己輸入，不填也可以）</span></label>
+          <div id="td-subtag-pills" class="flex flex-wrap gap-1.5"></div>
+          <input type="text" id="td-subtag-input" placeholder="＋ 自己輸入子標籤（例如：買衣服、VBA巨集，可留空）" class="w-full border border-[#8C7A6B] rounded-xl px-3 py-1.5 text-xs bg-white">
         </div>
 
         <div>
@@ -515,13 +522,13 @@
         </div>
 
         <div>
-          <label class="block font-bold mb-1">期限日期（選填，前一天 LINE 提醒）</label>
+          <label class="block font-bold mb-1">期限日期（選填，7天內到期會自動列為緊急）</label>
           <input type="date" id="td-date" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
         </div>
 
         <div>
           <label class="block font-bold mb-1">備註細節（選填）</label>
-          <input type="text" id="td-notes" placeholder="例如：訂位代號、班次時間、或購買數量規格" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+          <input type="text" id="td-notes" placeholder="例如：訂位代號、班次時間、或數量規格" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
         </div>
 
         <div class="flex justify-end gap-2 pt-3">
@@ -550,7 +557,7 @@
 
     let todoStatusFilter = 'pending';
     let todoMemberFilter = 'ALL';
-    let todoCatFilter = 'ALL';
+    let todoSelectedCat = 'ALL';
 
     let allEvents = [];
     let allTrips = [];
@@ -627,7 +634,7 @@
       </span>`;
     }
 
-    // ==================== 2. 日系極簡線條圖示（含「聚會」雙人並肩圓角線條圖示） ====================
+    // ==================== 2. 日系極簡線條圖示 ====================
     const lineIcons = {
       calendar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
       check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/></svg>`,
@@ -646,6 +653,7 @@
       bus: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="14" rx="3"/><line x1="4" y1="11" x2="20" y2="11"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><line x1="7" y1="18" x2="7" y2="20"/><line x1="17" y1="18" x2="17" y2="20"/></svg>`,
       grid: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
       chart: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>`,
+      clipboard: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>`,
       other: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
     };
 
@@ -658,16 +666,27 @@
       '其他雜支': { icon: 'grid', color: '#B8A99A', bg: 'bg-[#EFECE6]' }
     };
 
-    const todoCatStyle = {
-      '購物伴手禮': 'bg-[#F7DCDC] text-[#602D2D]',
-      '票券訂位': 'bg-[#D9ECEF] text-[#1E3F45]',
-      '證件行李': 'bg-[#FDE4D2] text-[#7A4424]',
-      '家務日用': 'bg-[#DCEAD6] text-[#244220]',
-      '繳費預約': 'bg-[#F2DFEB] text-[#552945]',
-      '工作': 'bg-[#E6E0F2] text-[#3E2D60]',
-      '學習': 'bg-[#FCF0C8] text-[#5C491A]',
-      '其他': 'bg-[#EFECE6] text-[#3D3127]'
-    };
+    // ==================== 3. 待辦 7 大分類與預設子標籤設定 ====================
+    const todoCategoriesMeta = [
+      { key: 'ALL', label: '全部待辦', icon: 'check', bg: 'bg-[#F3ECE1]', text: 'text-[#3D3127]', defaults: [] },
+      { key: '購物採買', label: '購物採買', icon: 'bag', bg: 'bg-[#F7DCDC]', text: 'text-[#602D2D]', defaults: ['伴手禮', '個人購物', '日用補貨', '生鮮食材'] },
+      { key: '票券訂位', label: '票券訂位', icon: 'ticket', bg: 'bg-[#D9ECEF]', text: 'text-[#1E3F45]', defaults: ['餐廳訂位', '機票車票', '樂園門票', '住宿確認'] },
+      { key: '證件行李', label: '證件行李', icon: 'luggage', bg: 'bg-[#FDE4D2]', text: 'text-[#7A4424]', defaults: ['護照簽證', '網卡保險', '行李打包'] },
+      { key: '醫療健康', label: '醫療健康', icon: 'medical', bg: 'bg-[#DCEAD6]', text: 'text-[#244220]', defaults: ['看診掛號', '定期檢查', '領藥保健'] },
+      { key: '生活瑣事', label: '生活瑣事', icon: 'clipboard', bg: 'bg-[#F2DFEB]', text: 'text-[#552945]', defaults: ['帳單繳費', '銀行換匯', '寄收包裹'] },
+      { key: '工作學習', label: '工作學習', icon: 'study', bg: 'bg-[#E6E0F2]', text: 'text-[#3E2D60]', defaults: ['工作待辦', '多益英文', '進修課程'] },
+      { key: '其他', label: '其他', icon: 'other', bg: 'bg-[#EFECE6]', text: 'text-[#3D3127]', defaults: [] }
+    ];
+
+    function normalizeTodoCategory(cat) {
+      if (!cat) return '其他';
+      if (['購物伴手禮', '伴手禮', '伴手禮採買', '家務日用'].includes(cat)) return '購物採買';
+      if (['醫療'].includes(cat)) return '醫療健康';
+      if (['繳費預約'].includes(cat)) return '生活瑣事';
+      if (['工作', '學習'].includes(cat)) return '工作學習';
+      const exists = todoCategoriesMeta.some(c => c.key === cat);
+      return exists ? cat : '其他';
+    }
 
     function hydrateStaticIcons() {
       document.querySelectorAll('.avatar-slot').forEach(el => {
@@ -763,7 +782,7 @@
       }
     }
 
-    // ==================== 2. 我們的旅行（放大內文與輸入框字體＋加濃字色） ====================
+    // ==================== 2. 我們的旅行 ====================
     function setTripFilter(mode) {
       tripFilter = mode;
       document.getElementById('trip-filter-upcoming').className = mode === 'upcoming'
@@ -995,7 +1014,6 @@
             <div class="flex flex-wrap gap-2 pt-1">${membersHtml}</div>
           </div>
 
-          <!-- 航班/交通 與 住宿 雙面板（字體放大至 14px text-sm 並加深字色為 #3D3127） -->
           <div class="grid sm:grid-cols-2 gap-4">
             <div class="rounded-3xl p-5 bg-[#E6EFF5] border border-[#C5D8E6]">
               <p class="font-bold text-base text-[#2B4356] mb-2">航班 / 交通</p>
@@ -1013,7 +1031,6 @@
             <p class="text-sm leading-relaxed font-medium text-[#3D3127] whitespace-pre-line">${t.itinerary_notes}</p>
           </div>` : ''}
 
-          <!-- 分天旅行記帳＆消費分析面板（輸入框字體放大至 14px text-sm 並加深字色） -->
           <div class="cream-card p-5 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
@@ -1135,7 +1152,7 @@
       loadAllData();
     }
 
-    // ==================== 3. 家人的待辦 ====================
+    // ==================== 3. 家人的待辦（左右雙欄＋子標籤自動記憶＋輕重緩急三區分組） ====================
     function setTodoStatusFilter(mode) {
       todoStatusFilter = mode;
       renderTodosSection();
@@ -1149,12 +1166,60 @@
       renderTodosSection();
     }
 
-    function setTodoCatFilter(cat) {
-      todoCatFilter = cat;
-      document.querySelectorAll('#todo-cat-filters button').forEach(b => {
-        b.classList.toggle('pill-active', b.dataset.cat === cat);
-      });
+    function selectTodoCategory(catKey) {
+      todoSelectedCat = catKey;
       renderTodosSection();
+    }
+
+    function getDaysUntil(dateStr) {
+      if (!dateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function renderTodoCardHtml(td, badgeInfo = '') {
+      const assignees = normalizeMembers(td.assignee);
+      const avatarsHtml = assignees.map(name => `<span class="inline-flex items-center gap-1">${getCuteAvatarSVG(name, 18)}<span>${name}</span></span>`).join('、');
+      const normCat = normalizeTodoCategory(td.category);
+      const catMeta = todoCategoriesMeta.find(c => c.key === normCat) || todoCategoriesMeta[todoCategoriesMeta.length - 1];
+
+      // 清理舊標題中重複的【伴手禮】前綴
+      const cleanTitle = (td.title || '').replace(/^【[^】]+】\s*/, '');
+      const inferredSub = td.sub_tag || ((td.title || '').includes('【伴手禮】') ? '伴手禮' : '');
+
+      const catBadge = `<span class="${catMeta.bg} ${catMeta.text} px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1">${lineIcons[catMeta.icon]} ${normCat}</span>`;
+      const subBadge = inferredSub ? `<span class="bg-[#FCF0C8] text-[#5C491A] border border-[#D9C68E] px-2.5 py-0.5 rounded-full text-xs font-bold">${inferredSub}</span>` : '';
+      const priorityStar = td.is_priority ? `<span class="text-xs bg-[#F7DCDC] text-[#602D2D] px-2 py-0.5 rounded-full font-bold">⭐ 優先</span>` : '';
+
+      return `
+        <div class="cream-card px-5 py-4 flex items-center justify-between gap-3 ${td.is_completed ? 'opacity-60' : ''}">
+          <div class="flex items-start gap-3.5 flex-1 min-w-0">
+            <input type="checkbox" ${td.is_completed ? 'checked' : ''} onchange="toggleTodo('${td.id}', ${td.is_completed})" class="w-5 h-5 mt-1 accent-[#E89B8B] cursor-pointer shrink-0 rounded">
+            <div onclick="openEditTodoModal('${td.id}')" class="cursor-pointer flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                ${catBadge}
+                ${subBadge}
+                ${priorityStar}
+                ${badgeInfo}
+              </div>
+              <p class="font-bold text-base text-[#3D3127] hover:text-[#C97A7E] transition ${td.is_completed ? 'line-through' : ''}">
+                ${cleanTitle}
+              </p>
+              <p class="text-xs text-[#6B5D4F] flex flex-wrap items-center gap-1.5 mt-1.5 font-bold">
+                ${td.due_date ? `<span class="text-[#C97A7E]">期限 ${td.due_date} ・</span>` : ''}
+                ${avatarsHtml}
+                ${td.notes ? `<span class="text-[#7A6B5D] font-normal">（${td.notes}）</span>` : ''}
+              </p>
+            </div>
+          </div>
+          <div class="flex gap-3 shrink-0">
+            <button onclick="openEditTodoModal('${td.id}')" class="text-xs font-bold text-[#5A7FA3] hover:underline">編輯</button>
+            <button onclick="deleteTodo('${td.id}')" class="text-xs text-[#9E8E7E] hover:text-red-500">刪除</button>
+          </div>
+        </div>
+      `;
     }
 
     function renderTodosSection() {
@@ -1172,49 +1237,160 @@
           : 'pill-btn bg-white px-4 py-1.5 text-sm font-medium text-[#7A6B5D]';
       });
 
-      const filtered = allTodos.filter(td => {
+      // 先依「狀態」與「成員」篩選，用來計算左側各分類件數
+      const statusAndMemberFiltered = allTodos.filter(td => {
         const matchStatus = todoStatusFilter === 'all' ? true : (todoStatusFilter === 'pending' ? !td.is_completed : td.is_completed);
         const assignees = normalizeMembers(td.assignee);
         const matchMember = todoMemberFilter === 'ALL' || assignees.includes(todoMemberFilter);
-        const normalizedCat = (td.category === '伴手禮' || td.category === '伴手禮採買') ? '購物伴手禮' : (td.category || '其他');
-        const matchCat = todoCatFilter === 'ALL' || normalizedCat === todoCatFilter;
-        return matchStatus && matchMember && matchCat;
+        return matchStatus && matchMember;
       });
 
-      const container = document.getElementById('todos-container');
-      if (!filtered.length) {
-        container.innerHTML = `<p class="text-sm text-[#8C7A6B]">目前這個篩選條件下沒有待辦事項喔！</p>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map(td => {
-        const assignees = normalizeMembers(td.assignee);
-        const avatarsHtml = assignees.map(name => `<span class="inline-flex items-center gap-1">${getCuteAvatarSVG(name, 18)}<span>${name}</span></span>`).join('、');
-        const normalizedCat = (td.category === '伴手禮' || td.category === '伴手禮採買') ? '購物伴手禮' : (td.category || '其他');
-        const badgeStyle = todoCatStyle[normalizedCat] || todoCatStyle['其他'];
-        const catBadge = `<span class="${badgeStyle} px-2.5 py-0.5 rounded-full text-[11px] font-bold mr-1.5 inline-block">${normalizedCat}</span>`;
+      // 渲染左側 7 大分類導覽欄
+      const sidebar = document.getElementById('todos-sidebar');
+      sidebar.innerHTML = todoCategoriesMeta.map(cat => {
+        const count = cat.key === 'ALL'
+          ? statusAndMemberFiltered.length
+          : statusAndMemberFiltered.filter(td => normalizeTodoCategory(td.category) === cat.key).length;
+        const isSelected = todoSelectedCat === cat.key;
         return `
-          <div class="cream-card px-5 py-4 flex items-center justify-between gap-3 ${td.is_completed ? 'opacity-60' : ''}">
-            <div class="flex items-center gap-3.5 flex-1">
-              <input type="checkbox" ${td.is_completed ? 'checked' : ''} onchange="toggleTodo('${td.id}', ${td.is_completed})" class="w-5 h-5 accent-[#E89B8B] cursor-pointer shrink-0 rounded">
-              <div onclick="openEditTodoModal('${td.id}')" class="cursor-pointer flex-1">
-                <p class="font-bold text-base hover:text-[#C97A7E] transition ${td.is_completed ? 'line-through' : ''}">
-                  ${catBadge}${td.title}
-                </p>
-                <p class="text-xs text-[#C97A7E] flex flex-wrap items-center gap-1.5 mt-1 font-bold">
-                  ${td.due_date ? `<span>期限 ${td.due_date} ・</span>` : ''}
-                  ${avatarsHtml}
-                  ${td.notes ? `<span class="text-[#7A6B5D] font-normal">（${td.notes}）</span>` : ''}
-                </p>
-              </div>
+          <div onclick="selectTodoCategory('${cat.key}')" class="cursor-pointer rounded-2xl px-4 py-3 border-[1.8px] flex items-center justify-between transition ${isSelected ? `${cat.bg} border-[#5C4F42] shadow-[0_3px_0_#5C4F42] font-bold` : 'bg-[#FFFDF9] border-[#D8CFC2] hover:border-[#8C7A6B]'}">
+            <div class="flex items-center gap-2.5 text-sm ${isSelected ? cat.text : 'text-[#3D3127]'}">
+              ${lineIcons[cat.icon]}
+              <span>${cat.label}</span>
             </div>
-            <div class="flex gap-3 shrink-0">
-              <button onclick="openEditTodoModal('${td.id}')" class="text-xs font-bold text-[#5A7FA3] hover:underline">編輯</button>
-              <button onclick="deleteTodo('${td.id}')" class="text-xs text-[#9E8E7E] hover:text-red-500">刪除</button>
-            </div>
+            <span class="en-font text-xs font-bold px-2.5 py-0.5 rounded-full ${isSelected ? 'bg-white/80 text-[#3D3127]' : 'bg-[#F3ECE1] text-[#7A6B5D]'}">${count}</span>
           </div>
         `;
       }).join('');
+
+      // 依選中的大分類過濾右側清單
+      const finalItems = todoSelectedCat === 'ALL'
+        ? statusAndMemberFiltered
+        : statusAndMemberFiltered.filter(td => normalizeTodoCategory(td.category) === todoSelectedCat);
+
+      const container = document.getElementById('todos-container');
+      if (!finalItems.length) {
+        container.innerHTML = `
+          <div class="cream-card p-8 text-center text-sm text-[#8C7A6B]">
+            目前這個分類沒有待辦事項喔！點右上角「+ 新增待辦」記一筆吧 ✨
+          </div>`;
+        return;
+      }
+
+      // 如果是「已完成」分頁，直接整齊列出即可
+      if (todoStatusFilter === 'completed') {
+        container.innerHTML = `<div class="space-y-3">${finalItems.map(td => renderTodoCardHtml(td)).join('')}</div>`;
+        return;
+      }
+
+      // 輕重緩急自動三區分組：1. 緊急/7天內到期(含優先)  2. 排程中(7天後到期)  3. 隨時可做(無期限)
+      const urgentList = [];
+      const scheduledList = [];
+      const flexibleList = [];
+
+      finalItems.forEach(td => {
+        const diff = getDaysUntil(td.due_date);
+        if (td.is_priority || (diff !== null && diff <= 7 && !td.is_completed)) {
+          urgentList.push({ td, diff });
+        } else if (diff !== null) {
+          scheduledList.push({ td, diff });
+        } else {
+          flexibleList.push({ td });
+        }
+      });
+
+      let html = '';
+
+      if (urgentList.length > 0) {
+        const cards = urgentList.map(({ td, diff }) => {
+          let dueTag = '';
+          if (diff !== null) {
+            if (diff < 0) dueTag = `<span class="bg-[#F4CCCC] text-[#783F3F] px-2 py-0.5 rounded-full text-[11px] font-bold">已逾期 ${Math.abs(diff)} 天</span>`;
+            else if (diff === 0) dueTag = `<span class="bg-[#F4CCCC] text-[#783F3F] px-2 py-0.5 rounded-full text-[11px] font-bold">今天到期！</span>`;
+            else dueTag = `<span class="bg-[#FDE4D2] text-[#7A4424] px-2 py-0.5 rounded-full text-[11px] font-bold">剩 ${diff} 天</span>`;
+          }
+          return renderTodoCardHtml(td, dueTag);
+        }).join('');
+
+        html += `
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2 px-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#E88B84]"></span>
+              <h3 class="text-sm font-bold text-[#783F3F]">緊急 / 7 天內到期（${urgentList.length}）</h3>
+            </div>
+            <div class="space-y-3">${cards}</div>
+          </div>
+        `;
+      }
+
+      if (scheduledList.length > 0) {
+        const cards = scheduledList.map(({ td, diff }) => {
+          const dueTag = diff > 0 ? `<span class="bg-[#F3ECE1] text-[#7A6B5D] px-2 py-0.5 rounded-full text-[11px] font-medium">還有 ${diff} 天</span>` : '';
+          return renderTodoCardHtml(td, dueTag);
+        }).join('');
+
+        html += `
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2 px-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#E6B86A]"></span>
+              <h3 class="text-sm font-bold text-[#5C491A]">排程中（${scheduledList.length}）</h3>
+            </div>
+            <div class="space-y-3">${cards}</div>
+          </div>
+        `;
+      }
+
+      if (flexibleList.length > 0) {
+        const cards = flexibleList.map(({ td }) => renderTodoCardHtml(td)).join('');
+        html += `
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-2 px-1">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#8BB888]"></span>
+              <h3 class="text-sm font-bold text-[#364A25]">隨時可做（${flexibleList.length}）</h3>
+            </div>
+            <div class="space-y-3">${cards}</div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // ==================== 子標籤動態渲染（預設小藥丸 ＋ 自動記憶你自訂過的新標籤） ====================
+    function renderTodoSubtagOptions(categoryKey, currentSubtag = '') {
+      const catMeta = todoCategoriesMeta.find(c => c.key === categoryKey) || todoCategoriesMeta[1];
+      // 自動從資料庫已存的待辦中收集同一大類用過的自訂子標籤
+      const historicalTags = allTodos
+        .filter(td => normalizeTodoCategory(td.category) === categoryKey && td.sub_tag)
+        .map(td => td.sub_tag.trim());
+
+      const combinedTags = Array.from(new Set([...catMeta.defaults, ...historicalTags]));
+      const container = document.getElementById('td-subtag-pills');
+      const inputEl = document.getElementById('td-subtag-input');
+
+      inputEl.value = currentSubtag || '';
+
+      if (combinedTags.length === 0) {
+        container.innerHTML = `<span class="text-xs text-[#8C7A6B]">此分類無預設標籤，可直接在下方輸入自訂標籤或留空</span>`;
+        return;
+      }
+
+      container.innerHTML = combinedTags.map(tag => `
+        <span onclick="selectSubtagPill('${tag}')" class="subtag-pill ${currentSubtag === tag ? 'selected' : ''}">${tag}</span>
+      `).join('');
+    }
+
+    function selectSubtagPill(tag) {
+      const inputEl = document.getElementById('td-subtag-input');
+      // 再點一次已選中的小藥丸可取消選取
+      if (inputEl.value === tag) {
+        inputEl.value = '';
+      } else {
+        inputEl.value = tag;
+      }
+      document.querySelectorAll('#td-subtag-pills .subtag-pill').forEach(p => {
+        p.classList.toggle('selected', p.textContent === inputEl.value);
+      });
     }
 
     // ==================== 多選小藥丸通用控制 ====================
@@ -1441,7 +1617,10 @@
       document.getElementById('td-modal-title').textContent = '新增家庭待辦';
       document.getElementById('td-id').value = '';
       document.getElementById('td-title').value = '';
-      document.getElementById('td-category').value = '購物伴手禮';
+      document.getElementById('td-priority').checked = false;
+      const defaultCat = todoSelectedCat !== 'ALL' ? todoSelectedCat : '購物採買';
+      document.getElementById('td-category').value = defaultCat;
+      renderTodoSubtagOptions(defaultCat, '');
       setSelectedMemberPills('td-member-pills', ['安姊']);
       document.getElementById('td-date').value = '';
       document.getElementById('td-notes').value = '';
@@ -1453,9 +1632,12 @@
       if (!td) return;
       document.getElementById('td-modal-title').textContent = '編輯家庭待辦';
       document.getElementById('td-id').value = td.id;
-      document.getElementById('td-title').value = td.title;
-      const normalizedCat = (td.category === '伴手禮' || td.category === '伴手禮採買') ? '購物伴手禮' : (td.category || '其他');
-      document.getElementById('td-category').value = normalizedCat;
+      document.getElementById('td-title').value = (td.title || '').replace(/^【[^】]+】\s*/, '');
+      document.getElementById('td-priority').checked = !!td.is_priority;
+      const normCat = normalizeTodoCategory(td.category);
+      document.getElementById('td-category').value = normCat;
+      const inferredSub = td.sub_tag || ((td.title || '').includes('【伴手禮】') ? '伴手禮' : '');
+      renderTodoSubtagOptions(normCat, inferredSub);
       setSelectedMemberPills('td-member-pills', td.assignee);
       document.getElementById('td-date').value = td.due_date || '';
       document.getElementById('td-notes').value = td.notes || '';
@@ -1465,12 +1647,15 @@
     async function saveTodo(e) {
       e.preventDefault();
       const id = document.getElementById('td-id').value;
+      const subTagVal = document.getElementById('td-subtag-input').value.trim();
       const payload = {
-        title: document.getElementById('td-title').value,
+        title: document.getElementById('td-title').value.trim(),
         category: document.getElementById('td-category').value,
+        sub_tag: subTagVal || null,
+        is_priority: document.getElementById('td-priority').checked,
         assignee: getSelectedMemberPills('td-member-pills'),
         due_date: document.getElementById('td-date').value || null,
-        notes: document.getElementById('td-notes').value || null
+        notes: document.getElementById('td-notes').value.trim() || null
       };
       const { error } = id
         ? await db.from('todos').update(payload).eq('id', id)
