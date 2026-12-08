@@ -24,7 +24,7 @@ async function sbGet(path) {
   return res.json();
 }
 
-async function pushLine(to, text) {
+async function pushLineMessage(to, messageObj) {
   await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',
     headers: {
@@ -33,7 +33,7 @@ async function pushLine(to, text) {
     },
     body: JSON.stringify({
       to,
-      messages: [{ type: 'text', text }]
+      messages: [messageObj]
     })
   });
 }
@@ -42,6 +42,128 @@ function normalizeArr(val) {
   if (Array.isArray(val)) return val;
   if (typeof val === 'string' && val) return [val];
   return ['全家'];
+}
+
+function buildRemindFlexCard(headerTitle, memberSubtitle, dateLabel, eventsList, todosList = []) {
+  const bodyContents = [
+    {
+      type: 'text',
+      text: headerTitle,
+      weight: 'bold',
+      size: 'md',
+      color: '#4A4238'
+    },
+    {
+      type: 'text',
+      text: memberSubtitle,
+      size: 'sm',
+      color: '#8C7F70',
+      margin: 'xs'
+    },
+    {
+      type: 'separator',
+      margin: 'md',
+      color: '#EAE3D5'
+    },
+    {
+      type: 'text',
+      text: dateLabel,
+      weight: 'bold',
+      size: 'md',
+      color: '#4A4238',
+      margin: 'md'
+    }
+  ];
+
+  eventsList.forEach(ev => {
+    const tag = normalizeArr(ev.member).includes('全家') ? ' [全家]' : '';
+    bodyContents.push({
+      type: 'text',
+      text: `• ${ev.start_time || '全天'} ${ev.title}${tag}`,
+      size: 'sm',
+      color: '#4A4238',
+      margin: 'sm',
+      wrap: true
+    });
+    if (ev.location) {
+      bodyContents.push({
+        type: 'text',
+        text: `   ${ev.location}`,
+        size: 'xs',
+        color: '#8C7F70',
+        margin: 'xs',
+        wrap: true
+      });
+    }
+  });
+
+  if (todosList.length > 0) {
+    bodyContents.push({
+      type: 'text',
+      text: '明天到期代辦',
+      weight: 'bold',
+      size: 'xs',
+      color: '#8C7F70',
+      margin: 'md'
+    });
+    todosList.forEach(td => {
+      bodyContents.push({
+        type: 'text',
+        text: `• ${td.title}`,
+        size: 'sm',
+        color: '#4A4238',
+        margin: 'xs',
+        wrap: true
+      });
+    });
+  }
+
+  if (eventsList.length > 0) {
+    const targetEv = eventsList.find(ev => ev.location) || eventsList[0];
+    const queryStr = targetEv.location || targetEv.title;
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryStr)}`;
+
+    bodyContents.push({
+      type: 'button',
+      style: 'secondary',
+      color: '#EFE9DC',
+      height: 'sm',
+      margin: 'lg',
+      action: {
+        type: 'uri',
+        label: '開啟地圖',
+        uri: mapUrl
+      }
+    });
+  }
+
+  bodyContents.push({
+    type: 'text',
+    text: '最新完整內容請至 DAY BY DAY 網站查看。',
+    size: 'xs',
+    color: '#8C7F70',
+    margin: 'lg',
+    wrap: true
+  });
+
+  return {
+    type: 'flex',
+    altText: `${headerTitle}｜${dateLabel}`,
+    contents: {
+      type: 'bubble',
+      styles: {
+        body: {
+          backgroundColor: '#FAF7F0'
+        }
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: '20px',
+        contents: bodyContents
+      }
+    }
+  };
 }
 
 module.exports = async function handler(req, res) {
@@ -59,7 +181,6 @@ module.exports = async function handler(req, res) {
     const safeEvents = Array.isArray(events) ? events : [];
     const safeTodos = Array.isArray(todos) ? todos : [];
 
-    // 1. 派發給每位已綁定的個人（包含該成員專屬行程 + 全家行程）
     for (const member of familyMembers) {
       const userBindings = bindings.filter(b => b.target_type === 'user' && b.member_name === member);
       if (userBindings.length === 0) continue;
@@ -75,23 +196,12 @@ module.exports = async function handler(req, res) {
 
       if (myEvents.length === 0 && myTodos.length === 0) continue;
 
-      let msg = `day by day. | 明日提醒 🌙\n📅 ${tmr.display}（給 ${member}）\n`;
-      if (myEvents.length > 0) {
-        msg += '\n📌 明日行程：\n' + myEvents.map(ev => {
-          const tag = normalizeArr(ev.member).includes('全家') ? ' [全家]' : '';
-          return `• ${ev.start_time || '全天'} ${ev.title}${tag}`;
-        }).join('\n');
-      }
-      if (myTodos.length > 0) {
-        msg += '\n\n⏰ 明天到期代辦：\n' + myTodos.map(td => `• ${td.title}`).join('\n');
-      }
-
+      const card = buildRemindFlexCard('day by day. | 明日提醒', `給 ${member}`, tmr.display, myEvents, myTodos);
       for (const b of userBindings) {
-        await pushLine(b.target_id, msg.trim());
+        await pushLineMessage(b.target_id, card);
       }
     }
 
-    // 2. 派發給家庭群組（僅發送標記「全家」或多位成員共同的行程與待辦）
     const groupBindings = bindings.filter(b => b.target_type === 'group');
     if (groupBindings.length > 0) {
       const familyEvents = safeEvents.filter(ev => {
@@ -104,16 +214,9 @@ module.exports = async function handler(req, res) {
       });
 
       if (familyEvents.length > 0 || familyTodos.length > 0) {
-        let gMsg = `day by day. | 家庭明日提醒 🏡\n📅 ${tmr.display}\n`;
-        if (familyEvents.length > 0) {
-          gMsg += '\n📌 全家行程：\n' + familyEvents.map(ev => `• ${ev.start_time || '全天'} ${ev.title}（${normalizeArr(ev.member).join('・')}）`).join('\n');
-        }
-        if (familyTodos.length > 0) {
-          gMsg += '\n\n⏰ 明天到期事項：\n' + familyTodos.map(td => `• ${td.title}（${normalizeArr(td.assignee).join('・')}）`).join('\n');
-        }
-
+        const gCard = buildRemindFlexCard('day by day. | 家庭明日提醒', '全家', tmr.display, familyEvents, familyTodos);
         for (const gb of groupBindings) {
-          await pushLine(gb.target_id, gMsg.trim());
+          await pushLineMessage(gb.target_id, gCard);
         }
       }
     }
