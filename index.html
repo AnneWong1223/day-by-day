@@ -699,8 +699,8 @@
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let currentYear = 2027;
-    let currentMonth = 0; // 0 代表 1月
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth();
     let selectedMember = 'ALL';
     let selectedCategory = 'ALL';
 
