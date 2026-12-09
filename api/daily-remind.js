@@ -2,8 +2,8 @@ const SUPABASE_URL = 'https://fdyfyzhqswkfuyupygkc.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_HBkTzh6y7WPWfDxIijGA2Q_FITqVknZ';
 const CHANNEL_ACCESS_TOKEN = process.env.LINE_CHANNEL_ACCESS_TOKEN;
 
-function getTaiwanTomorrow() {
-  const now = new Date(Date.now() + 8 * 3600 * 1000 + 86400 * 1000);
+function getTomorrowTaiwanInfo() {
+  const now = new Date(Date.now() + 8 * 3600 * 1000 + 24 * 3600 * 1000);
   const yyyy = now.getUTCFullYear();
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(now.getUTCDate()).padStart(2, '0');
@@ -14,102 +14,62 @@ function getTaiwanTomorrow() {
   };
 }
 
-async function sbGet(path) {
+async function sbFetch(path) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-    }
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
   });
-  return res.json();
+  return res.ok ? await res.json() : [];
 }
 
-async function pushLineMessage(to, messageObj) {
-  await fetch('https://api.line.me/v2/bot/message/push', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}`
-    },
-    body: JSON.stringify({
-      to,
-      messages: [messageObj]
-    })
-  });
-}
-
-function normalizeArr(val) {
-  if (Array.isArray(val)) return val;
-  if (typeof val === 'string' && val) return [val];
+function normalizeMembers(m) {
+  if (Array.isArray(m)) return m;
+  if (typeof m === 'string' && m.length > 0) return [m];
   return ['全家'];
 }
 
-function buildRemindFlexCard(headerTitle, memberSubtitle, dateLabel, eventsList, todosList = []) {
-  const bodyContents = [
-    {
-      type: 'text',
-      text: headerTitle,
-      weight: 'bold',
-      size: 'md',
-      color: '#4A4238'
-    },
-    {
-      type: 'text',
-      text: memberSubtitle,
-      size: 'sm',
-      color: '#8C7F70',
-      margin: 'xs'
-    },
-    {
-      type: 'separator',
-      margin: 'md',
-      color: '#EAE3D5'
-    },
-    {
-      type: 'text',
-      text: dateLabel,
-      weight: 'bold',
-      size: 'md',
-      color: '#4A4238',
-      margin: 'md'
-    }
+function resolveMapTarget(eventsList) {
+  const targetEv = eventsList.find(ev => ev.location && ev.location !== '香港') || eventsList[0];
+  const rawText = `${targetEv.title || ''} ${targetEv.location || ''}`;
+  if (/回港|出發|去香港|HX253|桃園機場/i.test(rawText)) {
+    return { label: '導航至桃園機場', query: '臺灣桃園國際機場第一航廈' };
+  }
+  if (/回台|返台|BR868|香港機場|離港/i.test(rawText)) {
+    return { label: '導航至香港機場', query: '香港國際機場' };
+  }
+  const q = (targetEv.location && targetEv.location !== '香港') ? targetEv.location : (targetEv.title || '香港國際機場');
+  return { label: '開啟地圖', query: q };
+}
+
+function buildRemindCard(recipientLabel, displayDate, myEvents, myTodos) {
+  const contents = [
+    { type: 'text', text: 'day by day. | 明日提醒', weight: 'bold', size: 'md', color: '#3D3127' },
+    { type: 'text', text: recipientLabel, size: 'xs', color: '#7A6B5D', margin: 'xs' },
+    { type: 'separator', margin: 'md', color: '#E6DDD0' },
+    { type: 'text', text: displayDate, weight: 'bold', size: 'md', color: '#3D3127', margin: 'md' }
   ];
 
-  eventsList.forEach(ev => {
-    const tag = normalizeArr(ev.member).includes('全家') ? ' [全家]' : '';
-    bodyContents.push({
+  myEvents.forEach(ev => {
+    const members = normalizeMembers(ev.member);
+    const showMemberTag = myEvents.length > 1 || members.length > 1;
+    const memberSuffix = showMemberTag ? `（${members.join('・')}）` : '';
+    const lockPrefix = ev.is_private ? '🔒 ' : '';
+    contents.push({
       type: 'text',
-      text: `• ${ev.start_time || '全天'} ${ev.title}${tag}`,
+      text: `• ${lockPrefix}${ev.start_time || '全天'} ${ev.title}${memberSuffix}`,
       size: 'sm',
       color: '#4A4238',
       margin: 'sm',
       wrap: true
     });
-    if (ev.location) {
-      bodyContents.push({
-        type: 'text',
-        text: `   ${ev.location}`,
-        size: 'xs',
-        color: '#8C7F70',
-        margin: 'xs',
-        wrap: true
-      });
-    }
   });
 
-  if (todosList.length > 0) {
-    bodyContents.push({
-      type: 'text',
-      text: '明天到期代辦',
-      weight: 'bold',
-      size: 'xs',
-      color: '#8C7F70',
-      margin: 'md'
-    });
-    todosList.forEach(td => {
-      bodyContents.push({
+  if (myTodos.length > 0) {
+    contents.push({ type: 'text', text: '— 明天到期代辦 —', size: 'xs', color: '#7A6B5D', margin: 'md' });
+    myTodos.forEach(td => {
+      const lockPrefix = td.is_private ? '🔒 ' : '';
+      contents.push({
         type: 'text',
-        text: `• ${td.title}`,
+        text: `• ${lockPrefix}${td.title}（${normalizeMembers(td.assignee).join('・')}）`,
         size: 'sm',
         color: '#4A4238',
         margin: 'xs',
@@ -118,12 +78,9 @@ function buildRemindFlexCard(headerTitle, memberSubtitle, dateLabel, eventsList,
     });
   }
 
-  if (eventsList.length > 0) {
-    const targetEv = eventsList.find(ev => ev.location) || eventsList[0];
-    const queryStr = targetEv.location || targetEv.title;
-    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryStr)}`;
-
-    bodyContents.push({
+  if (myEvents.length > 0) {
+    const mapTarget = resolveMapTarget(myEvents);
+    contents.push({
       type: 'button',
       style: 'secondary',
       color: '#EFE9DC',
@@ -131,13 +88,13 @@ function buildRemindFlexCard(headerTitle, memberSubtitle, dateLabel, eventsList,
       margin: 'lg',
       action: {
         type: 'uri',
-        label: '開啟地圖',
-        uri: mapUrl
+        label: mapTarget.label,
+        uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapTarget.query)}`
       }
     });
   }
 
-  bodyContents.push({
+  contents.push({
     type: 'text',
     text: '最新完整內容請至 DAY BY DAY 網站查看。',
     size: 'xs',
@@ -148,80 +105,69 @@ function buildRemindFlexCard(headerTitle, memberSubtitle, dateLabel, eventsList,
 
   return {
     type: 'flex',
-    altText: `${headerTitle}｜${dateLabel}`,
+    altText: `day by day.｜${displayDate} 明日行程提醒`,
     contents: {
       type: 'bubble',
-      styles: {
-        body: {
-          backgroundColor: '#FAF7F0'
-        }
-      },
       body: {
         type: 'box',
         layout: 'vertical',
+        backgroundColor: '#FAF7F0',
         paddingAll: '20px',
-        contents: bodyContents
+        contents
       }
     }
   };
 }
 
+async function pushLineFlex(to, flexMessage) {
+  await fetch('https://api.line.me/v2/bot/message/push', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}` },
+    body: JSON.stringify({ to, messages: [flexMessage] })
+  });
+}
+
 module.exports = async function handler(req, res) {
   try {
-    const tmr = getTaiwanTomorrow();
-    const events = await sbGet(`events?event_date=eq.${tmr.dateStr}&order=start_time.asc`);
-    const todos = await sbGet(`todos?due_date=eq.${tmr.dateStr}&is_completed=eq.false`);
-    const bindings = await sbGet('line_bindings?notify_enabled=eq.true');
+    const tmr = getTomorrowTaiwanInfo();
+    const events = await sbFetch(`events?event_date=eq.${tmr.dateStr}&order=start_time.asc`);
+    const todos = await sbFetch(`todos?due_date=eq.${tmr.dateStr}&is_completed=eq.false`);
+    const bindings = await sbFetch('line_bindings?notify_enabled=eq.true');
 
-    if (!Array.isArray(bindings) || bindings.length === 0) {
-      return res.status(200).json({ message: 'No bindings yet' });
+    if ((!events.length && !todos.length) || !bindings.length) {
+      return res.status(200).json({ ok: true, message: 'Tomorrow has no events or no bindings', date: tmr.dateStr });
     }
 
-    const familyMembers = ['安姊', '媽媽', '爸爸', '弟弟'];
-    const safeEvents = Array.isArray(events) ? events : [];
-    const safeTodos = Array.isArray(todos) ? todos : [];
+    let sentCount = 0;
+    for (const b of bindings) {
+      const isGroup = b.target_type === 'group';
+      // 家庭群組推播：嚴格排除所有 is_private = true 的秘密事項
+      // 個人私訊推播：包含公開事項 + 只有包含該成員的私密事項
+      const myEvents = isGroup
+        ? events.filter(ev => !ev.is_private)
+        : events.filter(ev => {
+            const members = normalizeMembers(ev.member);
+            const isTarget = members.includes(b.member_name) || members.includes('全家');
+            if (!isTarget) return false;
+            return true;
+          });
 
-    for (const member of familyMembers) {
-      const userBindings = bindings.filter(b => b.target_type === 'user' && b.member_name === member);
-      if (userBindings.length === 0) continue;
+      const myTodos = isGroup
+        ? todos.filter(td => !td.is_private)
+        : todos.filter(td => {
+            const assignees = normalizeMembers(td.assignee);
+            return assignees.includes(b.member_name) || assignees.includes('全家');
+          });
 
-      const myEvents = safeEvents.filter(ev => {
-        const m = normalizeArr(ev.member);
-        return m.includes(member) || m.includes('全家');
-      });
-      const myTodos = safeTodos.filter(td => {
-        const a = normalizeArr(td.assignee);
-        return a.includes(member) || a.includes('全家');
-      });
+      if (!myEvents.length && !myTodos.length) continue;
 
-      if (myEvents.length === 0 && myTodos.length === 0) continue;
-
-      const card = buildRemindFlexCard('day by day. | 明日提醒', `給 ${member}`, tmr.display, myEvents, myTodos);
-      for (const b of userBindings) {
-        await pushLineMessage(b.target_id, card);
-      }
+      const label = isGroup ? '全家' : b.member_name;
+      const card = buildRemindCard(label, tmr.display, myEvents, myTodos);
+      await pushLineFlex(b.target_id, card);
+      sentCount++;
     }
 
-    const groupBindings = bindings.filter(b => b.target_type === 'group');
-    if (groupBindings.length > 0) {
-      const familyEvents = safeEvents.filter(ev => {
-        const m = normalizeArr(ev.member);
-        return m.includes('全家') || m.length > 1;
-      });
-      const familyTodos = safeTodos.filter(td => {
-        const a = normalizeArr(td.assignee);
-        return a.includes('全家') || a.length > 1;
-      });
-
-      if (familyEvents.length > 0 || familyTodos.length > 0) {
-        const gCard = buildRemindFlexCard('day by day. | 家庭明日提醒', '全家', tmr.display, familyEvents, familyTodos);
-        for (const gb of groupBindings) {
-          await pushLineMessage(gb.target_id, gCard);
-        }
-      }
-    }
-
-    return res.status(200).json({ ok: true, date: tmr.dateStr });
+    return res.status(200).json({ ok: true, date: tmr.dateStr, sentCount });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ ok: false, error: err.message });
