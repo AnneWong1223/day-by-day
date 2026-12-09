@@ -123,7 +123,11 @@ async function handleQuickAdd(text, viewerContext) {
   const isPrivate = /@私密/.test(clean);
   const memberMatches = clean.match(/@(安姊|媽媽|爸爸|弟弟|全家)/g);
   const defaultMember = (viewerContext && viewerContext.memberName) ? viewerContext.memberName : '安姊';
-  const members = memberMatches ? Array.from(new Set(memberMatches.map(s => s.replace('@', '')))) : [defaultMember];
+  const rawMembers = memberMatches ? memberMatches.map(s => s.replace('@', '')) : [defaultMember];
+  if (isPrivate && viewerContext && viewerContext.memberName) {
+    rawMembers.push(viewerContext.memberName);
+  }
+  const members = Array.from(new Set(rawMembers));
   const withoutTags = clean.replace(/@(安姊|媽媽|爸爸|弟弟|全家|私密)/g, '').trim();
 
   if (withoutTags.startsWith('刪除行程')) {
