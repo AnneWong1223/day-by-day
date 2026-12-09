@@ -42,6 +42,16 @@
     }
     .pill-btn:hover { transform: translateY(-1px); }
     .pill-active {
+      /* 媽媽敲碗的高對比篩選按鈕：深可可棕底 + 奶油白字 */
+    #member-filters .pill-active,
+    #todo-member-filters .pill-active,
+    #trip-filter-upcoming.pill-active,
+    #trip-filter-past.pill-active {
+      background-color: #5C4F42 !important;
+      color: #FFF8EE !important;
+      border-color: #3D3127 !important;
+      box-shadow: 0 2px 0 #3D3127 !important;
+    }
       background-color: #F5D5CB;
       box-shadow: 0 2px 0 #5C4F42;
       font-weight: 700;
@@ -261,10 +271,15 @@
   <header class="max-w-5xl mx-auto px-4 pt-6 pb-4 flex flex-wrap items-center justify-between gap-4">
     <div class="flex items-center gap-3.5">
       <h1 class="en-font text-4xl font-bold tracking-tight text-[#3D3127]">day by day<span class="text-[#E89B8B]">.</span></h1>
-      <span class="text-sm bg-[#F3E5D8] px-4 py-1.5 rounded-full border-[1.5px] border-[#5C4F42] inline-flex items-center gap-2.5 font-bold">
-        <span id="header-avatars" class="inline-flex items-center gap-1"></span>
-        <span>安姊一家的小日子</span>
-      </span>
+    <div class="inline-flex items-center gap-1.5">
+        <span class="text-sm bg-[#F3E5D8] px-3.5 py-1.5 rounded-full border-[1.5px] border-[#5C4F42] inline-flex items-center gap-2 font-bold">
+          <span id="header-avatars" class="inline-flex items-center gap-1"></span>
+          <span>安姊一家的小日子</span>
+        </span>
+        <button type="button" onclick="handlePrivacyLockClick()" id="privacy-lock-btn" title="點擊輸入生日解鎖個人私密行程" class="pill-btn bg-white px-2.5 py-1.5 text-xs font-bold inline-flex items-center gap-1">
+          <span>🔒</span><span id="privacy-lock-label" class="hidden sm:inline">私密鎖</span>
+        </button>
+      </div>
     </div>
 
     <!-- 分頁切換 -->
@@ -443,7 +458,10 @@
             <span onclick="toggleMemberPill(this)" data-val="全家" class="member-check-pill"><span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全家</span>
           </div>
         </div>
-
+<label class="flex items-center gap-2 bg-[#FAF6F0] px-3 py-2 rounded-xl border border-[#D8CFC2] cursor-pointer text-xs font-bold text-[#5C4F42]">
+          <input type="checkbox" id="ev-private" class="accent-[#5C4F42] w-4 h-4">
+          <span>🔒 僅限以上勾選成員可見（未解鎖時對其他家人隱形）</span>
+        </label>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block font-bold mb-1">日期</label>
@@ -674,7 +692,10 @@
             <span onclick="toggleMemberPill(this)" data-val="全家" class="member-check-pill"><span class="avatar-group-all inline-flex items-center gap-0.5"></span> 全家</span>
           </div>
         </div>
-
+<label class="flex items-center gap-2 bg-[#FAF6F0] px-3 py-2 rounded-xl border border-[#D8CFC2] cursor-pointer text-xs font-bold text-[#5C4F42]">
+          <input type="checkbox" id="td-private" class="accent-[#5C4F42] w-4 h-4">
+          <span>🔒 僅限以上勾選成員可見（未解鎖時對其他家人隱形）</span>
+        </label>
         <div>
           <label class="block font-bold mb-1">期限日期（選填，7天內到期會自動列為緊急）</label>
           <input type="date" id="td-date" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
