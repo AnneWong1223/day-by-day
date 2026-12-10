@@ -134,7 +134,8 @@ async function downloadLineImageAsBase64(messageId) {
 }
 
 async function analyzeImageWithGemini(base64Data, mimeType, todayStr) {
-  if (!GEMINI_API_KEY) throw new Error('尚未設定 GEMINI_API_KEY');
+  const apiKey = (GEMINI_API_KEY || '').trim();
+  if (!apiKey) throw new Error('尚未設定 GEMINI_API_KEY');
 
   const prompt = `你是台灣家庭生活助手「day by day.」的智慧解析小幫手。今天日期是 ${todayStr}。
 請閱讀這張截圖內容，判斷最適合建立「行程 (event)」或「待辦 (todo)」：
@@ -155,33 +156,44 @@ async function analyzeImageWithGemini(base64Data, mimeType, todayStr) {
   "notes": "補充重點摘要，例如活動期間、適用日期、優惠內容或注意事項（40字內，若無則填 null）"
 }`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{
-        parts: [
-          { text: prompt },
-          { inline_data: { mime_type: mimeType, data: base64Data } }
-        ]
-      }],
-      generationConfig: {
-        temperature: 0.1,
-        response_mime_type: 'application/json'
-      }
-    })
-  });
+  const models = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
+  let lastMsg = '未知錯誤';
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini API 錯誤: ${errText}`);
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          response_mime_type: 'application/json'
+        }
+      })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleaned = rawText.replace(/```json|```/g, '').trim();
+      return JSON.parse(cleaned);
+    }
+
+    try {
+      const errJson = await res.json();
+      lastMsg = errJson?.error?.message || JSON.stringify(errJson);
+    } catch (_) {
+      lastMsg = await res.text();
+    }
   }
 
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  const cleaned = rawText.replace(/```json|```/g, '').trim();
-  return JSON.parse(cleaned);
+  throw new Error(lastMsg);
 }
 
 async function handleImageMessage(messageId, viewerContext, sourceId) {
