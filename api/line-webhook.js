@@ -4,6 +4,10 @@ const SUPABASE_URL = 'https://fdyfyzhqswkfuyupygkc.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_HBkTzh6y7WPWfDxIijGA2Q_FITqVknZ';
 const CHANNEL_SECRET = process.env.LINE_CHANNEL_SECRET;
 const CHANNEL_ACCESS_TOKEN = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+// 暫存每位成員最近一筆透過圖片建立的紀錄（方便傳圖後補傳 @私密 或 @成員）
+const recentImageCreated = new Map();
 
 function getTaiwanDateInfo(offsetDays = 0) {
   const now = new Date(Date.now() + 8 * 3600 * 1000 + offsetDays * 86400 * 1000);
@@ -117,7 +121,171 @@ function buildCuteCard({ title, subtitle, mainHeading, lines = [], bg = '#FAF7F0
   return msg;
 }
 
-async function handleQuickAdd(text, viewerContext) {
+// ==================== 圖片 AI 辨識核心（含白名單驗證） ====================
+async function downloadLineImageAsBase64(messageId) {
+  const res = await fetch(`https://api-data.line.me/v2/bot/message/${messageId}/content`, {
+    headers: { Authorization: `Bearer ${CHANNEL_ACCESS_TOKEN}` }
+  });
+  if (!res.ok) throw new Error('無法下載 LINE 圖片');
+  const mimeType = res.headers.get('content-type') || 'image/jpeg';
+  const arrayBuf = await res.arrayBuffer();
+  const base64Data = Buffer.from(arrayBuf).toString('base64');
+  return { mimeType, base64Data };
+}
+
+async function analyzeImageWithGemini(base64Data, mimeType, todayStr) {
+  if (!GEMINI_API_KEY) throw new Error('尚未設定 GEMINI_API_KEY');
+
+  const prompt = `你是台灣家庭生活助手「day by day.」的智慧解析小幫手。今天日期是 ${todayStr}。
+請閱讀這張截圖內容，判斷最適合建立「行程 (event)」或「待辦 (todo)」：
+- 如果是促銷開賣提醒、搶票時間、訂位期限、報名截止、繳費單、待辦清單，請設為 "todo"（日期抓開賣日或截止日）。
+- 如果是具體的聚餐約會、看診時間、航班車票、演唱會/展覽/活動日，請設為 "event"。
+- 若圖片中沒有明確年份，請依據今天日期 (${todayStr}) 合理推斷年份（若該月日已過則推為明年）。
+- category 若為 event 只能選：家庭旅行、運動減脂、工作、學習、醫療、聚會、紀念日、其他。
+- category 若為 todo 只能選：購物採買、票券訂位、證件行李、醫療健康、生活瑣事、工作學習、其他。
+
+請只回傳純 JSON 格式（不要加 markdown 標記或任何多餘文字）：
+{
+  "type": "event 或 todo",
+  "title": "精簡好懂的台灣繁體中文標題（20字內）",
+  "date": "YYYY-MM-DD（若完全無日期則填 null）",
+  "time": "HH:MM（24小時制，若無具體時間則填 null）",
+  "location": "地點名稱（若無則填 null）",
+  "category": "上述允許的分類之一",
+  "notes": "補充重點摘要，例如活動期間、適用日期、優惠內容或注意事項（40字內，若無則填 null）"
+}`;
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inline_data: { mime_type: mimeType, data: base64Data } }
+        ]
+      }],
+      generationConfig: {
+        temperature: 0.1,
+        response_mime_type: 'application/json'
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini API 錯誤: ${errText}`);
+  }
+
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  const cleaned = rawText.replace(/```json|```/g, '').trim();
+  return JSON.parse(cleaned);
+}
+
+async function handleImageMessage(messageId, viewerContext, sourceId) {
+  // 白名單防線：僅限已綁定的 4 位家人傳圖才啟動辨識，避免陌生人消耗額度
+  const allowedMembers = ['安姊', '媽媽', '爸爸', '弟弟'];
+  if (!viewerContext || !viewerContext.memberName || !allowedMembers.includes(viewerContext.memberName)) {
+    return null;
+  }
+
+  if (!GEMINI_API_KEY) {
+    return buildCuteCard({
+      title: 'day by day. | 尚未啟用讀圖功能',
+      lines: ['請先在 Vercel 環境變數填入 GEMINI_API_KEY 即可開啟傳圖自動登記喔！'],
+      bg: '#FAF7F0'
+    });
+  }
+
+  const todayInfo = getTaiwanDateInfo(0);
+  const { mimeType, base64Data } = await downloadLineImageAsBase64(messageId);
+  const parsed = await analyzeImageWithGemini(base64Data, mimeType, todayInfo.dateStr);
+
+  if (!parsed || !parsed.title) {
+    return buildCuteCard({
+      title: 'day by day. | 圖片看不太清楚',
+      lines: ['這張圖片裡沒有辨識到明確的活動或日期資訊，你可以直接用文字輸入喔！'],
+      bg: '#FAF7F0'
+    });
+  }
+
+  const owner = viewerContext.memberName;
+  const isEvent = parsed.type === 'event' && parsed.date;
+
+  if (isEvent) {
+    const inserted = await sbFetch('events', {
+      method: 'POST',
+      body: JSON.stringify([{
+        title: parsed.title,
+        location: parsed.location || null,
+        event_date: parsed.date,
+        start_time: parsed.time || null,
+        is_all_day: !parsed.time,
+        is_private: false,
+        member: [owner],
+        category: parsed.category || '其他',
+        notes: parsed.notes || null
+      }])
+    });
+
+    if (inserted && inserted[0]) {
+      recentImageCreated.set(sourceId, { table: 'events', id: inserted[0].id, owner, timestamp: Date.now() });
+    }
+
+    const lines = [
+      `日期：${parsed.date}${parsed.time ? ' ' + parsed.time : ''}`,
+      `項目：${parsed.title}`,
+      `分類：${parsed.category || '其他'}（歸屬：${owner}）`
+    ];
+    if (parsed.location) lines.push(`地點：${parsed.location}`);
+    if (parsed.notes) lines.push(`備註：${parsed.notes}`);
+    lines.push('💡 若要轉私密或改成員，請在 1 分鐘內補傳：@私密 或 @全家');
+
+    return buildCuteCard({
+      title: 'day by day. | 圖片辨識新增行程',
+      subtitle: '已自動同步至家庭月曆',
+      lines,
+      bg: '#F2F6F0'
+    });
+  } else {
+    const inserted = await sbFetch('todos', {
+      method: 'POST',
+      body: JSON.stringify([{
+        title: parsed.title,
+        category: parsed.category || '生活瑣事',
+        is_priority: false,
+        is_private: false,
+        assignee: [owner],
+        due_date: parsed.date || null,
+        notes: parsed.notes || null,
+        is_completed: false
+      }])
+    });
+
+    if (inserted && inserted[0]) {
+      recentImageCreated.set(sourceId, { table: 'todos', id: inserted[0].id, owner, timestamp: Date.now() });
+    }
+
+    const lines = [
+      `項目：${parsed.title}`,
+      `分類：${parsed.category || '生活瑣事'}（負責：${owner}）`
+    ];
+    if (parsed.date) lines.splice(1, 0, `期限：${parsed.date}`);
+    if (parsed.notes) lines.push(`備註：${parsed.notes}`);
+    lines.push('💡 若要轉私密或改成員，請在 1 分鐘內補傳：@私密 或 @全家');
+
+    return buildCuteCard({
+      title: 'day by day. | 圖片辨識新增待辦',
+      subtitle: '已自動同步至家人待辦清單',
+      lines,
+      bg: '#FDF4F3'
+    });
+  }
+}
+
+async function handleQuickAdd(text, viewerContext, sourceId) {
   const clean = text.trim();
   const todayInfo = getTaiwanDateInfo(0);
   const isPrivate = /@私密/.test(clean);
@@ -129,6 +297,29 @@ async function handleQuickAdd(text, viewerContext) {
   }
   const members = Array.from(new Set(rawMembers));
   const withoutTags = clean.replace(/@(安姊|媽媽|爸爸|弟弟|全家|私密)/g, '').trim();
+
+  // 若使用者在傳完圖片後 60 秒內只傳了 @私密 或 @成員 標籤，自動更新剛才圖片建出的項目
+  if (withoutTags === '' && (isPrivate || memberMatches) && recentImageCreated.has(sourceId)) {
+    const lastItem = recentImageCreated.get(sourceId);
+    if (Date.now() - lastItem.timestamp < 60 * 1000) {
+      const patchPayload = lastItem.table === 'events'
+        ? { is_private: isPrivate, member: members }
+        : { is_private: isPrivate, assignee: members };
+      await sbFetch(`${lastItem.table}?id=eq.${lastItem.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patchPayload)
+      });
+      recentImageCreated.delete(sourceId);
+      return buildCuteCard({
+        title: 'day by day. | 已更新圖片項目權限',
+        lines: [
+          `可見成員：${members.join('・')}`,
+          `隱私狀態：${isPrivate ? '🔒 已設為私密隱藏' : '公開可見'}`
+        ],
+        bg: '#F2F6F0'
+      });
+    }
+  }
 
   if (withoutTags.startsWith('刪除行程')) {
     const body = withoutTags.replace(/^刪除行程\s*/, '');
@@ -254,6 +445,22 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
+      // 處理圖片訊息（AI 視覺讀圖自動建檔）
+      if (ev.type === 'message' && ev.message.type === 'image') {
+        try {
+          const imgCard = await handleImageMessage(ev.message.id, viewerContext, targetId);
+          if (imgCard) await replyLine(ev.replyToken, imgCard);
+        } catch (imgErr) {
+          console.error('Image OCR Error:', imgErr);
+          await replyLine(ev.replyToken, buildCuteCard({
+            title: 'day by day. | 圖片辨識失敗',
+            lines: ['剛剛讀取圖片時發生一點小狀況，請稍後再試一次，或改用文字輸入喔！'],
+            bg: '#FDF4F3'
+          }));
+        }
+        continue;
+      }
+
       if (ev.type !== 'message' || ev.message.type !== 'text') continue;
       const text = ev.message.text.trim();
 
@@ -367,13 +574,13 @@ module.exports = async function handler(req, res) {
 
       if (text === '快速記一筆') {
         await replyLine(ev.replyToken, buildCuteCard({
-          title: 'day by day. | 指令小幫手', subtitle: '直接輸入文字即可同步至網頁',
+          title: 'day by day. | 指令小幫手', subtitle: '直接輸入文字或傳截圖即可同步',
           lines: [
-            '1. 記行程：行程 2027/02/03 葵芳逛街 @全家',
-            '2. 私密事：行程 05/10 訂媽媽蛋糕 @安姊 @私密',
-            '3. 記待辦：待辦 01/25 預約蝴蝶酥 @安姊',
-            '4. 記旅費：記帳 HKD 320 帝苑蝴蝶酥 @安姊',
-            '5. 查日期：2027/1/30行程（或打「近期行程」）'
+            '1. 傳截圖：直接傳活動/促銷截圖自動登記',
+            '2. 記行程：行程 2027/02/03 葵芳逛街 @全家',
+            '3. 私密事：行程 05/10 訂媽媽蛋糕 @安姊 @私密',
+            '4. 記待辦：待辦 01/25 預約蝴蝶酥 @安姊',
+            '5. 記旅費：記帳 HKD 320 帝苑蝴蝶酥 @安姊'
           ],
           bg: '#FAF7F0',
           quickReply: { items: [{ type: 'action', action: { type: 'message', label: '看近期行程', text: '近期行程' } }, { type: 'action', action: { type: 'message', label: '綁定身分設定', text: '綁定身分' } }] }
@@ -390,7 +597,7 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
-      const quickCard = await handleQuickAdd(text, viewerContext);
+      const quickCard = await handleQuickAdd(text, viewerContext, targetId);
       if (quickCard) await replyLine(ev.replyToken, quickCard);
     }
     return res.status(200).json({ ok: true });
