@@ -490,9 +490,19 @@ header > div:first-child > div > span {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-bold mb-1">時間（全天可留空）</label>
-            <input type="time" id="ev-time" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+            <label class="block font-bold mb-1">時間或區間（全天可留空）</label>
+            <input type="text" id="ev-time" placeholder="例如：19:00 或 19:00-21:00" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <button type="button" onclick="document.getElementById('ev-time').value='12:00-14:00'" class="text-[11px] bg-[#FAF6F0] border border-[#D8CFC2] hover:border-[#5C4F42] px-2 py-0.5 rounded-full text-[#5C4F42]">12:00-14:00</button>
+              <button type="button" onclick="document.getElementById('ev-time').value='19:00-21:00'" class="text-[11px] bg-[#FAF6F0] border border-[#D8CFC2] hover:border-[#5C4F42] px-2 py-0.5 rounded-full text-[#5C4F42]">19:00-21:00</button>
+              <button type="button" onclick="document.getElementById('ev-time').value=''" class="text-[11px] bg-[#FAF6F0] border border-[#D8CFC2] hover:border-[#5C4F42] px-2 py-0.5 rounded-full text-[#8C7A6B]">全天</button>
+            </div>
           </div>
+          <div>
+            <label class="block font-bold mb-1">地點（選填）</label>
+            <input type="text" id="ev-location" placeholder="例如：永和慵懶餐廳" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
+          </div>
+        </div>
           <div>
             <label class="block font-bold mb-1">地點（選填）</label>
             <input type="text" id="ev-location" placeholder="例如：香港迪士尼" class="w-full border border-[#5C4F42] rounded-xl px-3 py-2 bg-white">
