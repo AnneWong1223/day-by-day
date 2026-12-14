@@ -16,6 +16,7 @@ function getTaiwanTodayInfo() {
 
 async function sbFetch(path) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    cache: 'no-store',
     headers: {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
@@ -28,21 +29,29 @@ async function sbFetch(path) {
 
 function canMemberSee(item, targetMembers, memberName) {
   if (!item.is_private) return true;
-  const list = Array.isArray(targetMembers) ? targetMembers : (targetMembers ? [targetMembers] : ['全家']);
+  if (!targetMembers) return true;
+  const list = Array.isArray(targetMembers)
+    ? targetMembers
+    : String(targetMembers).split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean);
   return list.includes(memberName) || list.includes('全家');
 }
 
 module.exports = async function handler(req, res) {
+  // 強制禁止 Vercel 與 iOS 捷徑快取舊資料，確保勾選狀態變更或新增行程即時生效
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
   try {
     const token = req.query.token || '';
     if (token !== ACCESS_TOKEN) {
       return res.status(401).send('通關密碼錯誤');
     }
 
-    const member = req.query.member || '安姊';
+    const member = (req.query.member || '安姊').trim();
     const today = getTaiwanTodayInfo();
 
-    const rawEvents = await sbFetch(`events?event_date=eq.${today.dateStr}&order=start_time.asc`) || [];
+    const rawEvents = await sbFetch(`events?event_date=eq.${today.dateStr}&order=start_time.asc.nullsfirst`) || [];
     const rawTodos = await sbFetch(`todos?due_date=eq.${today.dateStr}&is_completed=eq.false`) || [];
 
     const events = rawEvents.filter(ev => canMemberSee(ev, ev.member, member));
