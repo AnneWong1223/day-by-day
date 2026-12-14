@@ -121,6 +121,107 @@ function buildCuteCard({ title, subtitle, mainHeading, lines = [], bg = '#FAF7F0
   return msg;
 }
 
+// ==================== 智慧文字解析小幫手（英文 am/pm、中文時間、區間、地點與分類） ====================
+function chineseNumToInt(str) {
+  const map = { '零': 0, '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12 };
+  if (map[str] !== undefined) return map[str];
+  const n = parseInt(str, 10);
+  return isNaN(n) ? null : n;
+}
+
+function parseSingleEnglishTime(raw) {
+  const m = raw.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i);
+  if (!m) return null;
+  let hour = parseInt(m[1], 10);
+  const minute = m[2] ? m[2].padStart(2, '0') : '00';
+  const meridiem = m[3].toLowerCase();
+  if (hour < 1 || hour > 12) return null;
+  if (meridiem === 'pm' && hour < 12) hour += 12;
+  if (meridiem === 'am' && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, '0')}:${minute}`;
+}
+
+function extractTimeAndCleanTitle(rawTitle) {
+  let text = rawTitle.trim();
+  let extractedTime = null;
+
+  // 1. 抓英文 am/pm 區間或單一時間：例如 9am~10am、7pm-9:30pm、7pm、8:30 AM
+  const enMatch = text.match(/(?:^|\s)(\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*[-~～至]\s*\d{1,2}(?::\d{2})?\s*(?:am|pm))?)(?=\s|$|[\u4e00-\u9fa5])/i);
+  if (enMatch) {
+    const rawEn = enMatch[1];
+    const parts = rawEn.split(/\s*[-~～至]\s*/);
+    if (parts.length === 2) {
+      const start24 = parseSingleEnglishTime(parts[0]);
+      const end24 = parseSingleEnglishTime(parts[1]);
+      if (start24 && end24) extractedTime = `${start24}-${end24}`;
+    } else {
+      extractedTime = parseSingleEnglishTime(parts[0]);
+    }
+    if (extractedTime) {
+      text = text.replace(enMatch[0], ' ').replace(/\s+/g, ' ').trim();
+      return { title: text, startTime: extractedTime };
+    }
+  }
+
+  // 2. 抓 24 小時制數字時間區間或單一時間：例如 19:00-21:00、19:00~21:00、19:00
+  const rangeMatch = text.match(/(?:^|\s)(\d{1,2}:\d{2}(?:\s*[-~～至]\s*\d{1,2}:\d{2})?)(?:\s|$)/);
+  if (rangeMatch) {
+    extractedTime = rangeMatch[1].replace(/\s+/g, '');
+    text = text.replace(rangeMatch[0], ' ').replace(/\s+/g, ' ').trim();
+    return { title: text, startTime: extractedTime };
+  }
+
+  // 3. 抓中文口語時間：例如 晚上七點、下午3點半、早上9點30分
+  const zhTimeMatch = text.match(/(凌晨|早上|上午|中午|下午|傍晚|晚上)\s*([一二兩三四五六七八九十\d]{1,2})\s*[點時](?:\s*(半|[一二三四五\d]{1,2}分?))?/);
+  if (zhTimeMatch) {
+    const period = zhTimeMatch[1];
+    let hour = chineseNumToInt(zhTimeMatch[2]);
+    const minPart = zhTimeMatch[3];
+    let minute = '00';
+    if (minPart === '半') minute = '30';
+    else if (minPart) {
+      const mVal = chineseNumToInt(minPart.replace('分', ''));
+      if (mVal !== null) minute = String(mVal).padStart(2, '0');
+    }
+
+    if (hour !== null) {
+      if ((period === '下午' || period === '傍晚' || period === '晚上') && hour < 12) hour += 12;
+      if (period === '中午' && hour < 11) hour += 12;
+      if (period === '凌晨' && hour === 12) hour = 0;
+      extractedTime = `${String(hour).padStart(2, '0')}:${minute}`;
+      text = text.replace(zhTimeMatch[0], ' ').replace(/\s+/g, ' ').trim();
+    }
+  }
+
+  return { title: text, startTime: extractedTime };
+}
+
+function inferEventCategory(title, location = '') {
+  const s = `${title} ${location || ''}`;
+  if (/重訓|教練|健身|皮克球|慢跑|跑步|瑜伽|瑜珈|皮拉提斯|運動|減脂|游泳|爬山|登山/.test(s)) return '運動減脂';
+  if (/醫生|看診|牙醫|中醫|醫院|診所|健檢|體檢|疫苗|復健|掛號|領藥/.test(s)) return '醫療';
+  if (/旅行|旅遊|出國|航班|機票|機場|飯店|民宿|迪士尼|環球影城|回港|回台|去珠海|在港|自由行/.test(s)) return '家庭旅行';
+  if (/餐廳|吃飯|聚餐|晚餐|午餐|早午餐|下午茶|咖啡|火鍋|燒肉|居酒屋|喝酒|聚會|約會|同學會|尾牙/.test(s)) return '聚會';
+  if (/開會|會議|客戶|盤點|出差|加班|面試|報告|世平|大聯大|廠商/.test(s)) return '工作';
+  if (/多益|TOEIC|英文|單字|上課|課程|講座|讀書|考試/.test(s)) return '學習';
+  if (/生日|週年|紀念日|畢業|婚禮|母親節|父親節|過年|除夕/.test(s)) return '紀念日';
+  return '其他';
+}
+
+function inferTodoCategory(title) {
+  if (/買|採買|蝴蝶酥|曲奇|伴手禮|網購|補貨|Costco|好市多|無印|藥妝/.test(title)) return '購物採買';
+  if (/訂位|預約|搶票|機票|車票|高鐵|門票|住宿|飯店/.test(title)) return '票券訂位';
+  if (/護照|簽證|台胞證|網卡|保險|行李|換匯|港幣|日幣/.test(title)) return '證件行李';
+  if (/掛號|看診|體檢|領藥|保健/.test(title)) return '醫療健康';
+  if (/多益|英文|單字|報告|客戶/.test(title)) return '工作學習';
+  return '生活瑣事';
+}
+
+function extractLocationFromTitle(title) {
+  const placeMatch = title.match(/([\u4e00-\u9fa5A-Za-z0-9]+(?:餐廳|咖啡|咖啡廳|火鍋|燒肉|居酒屋|餐酒館|飯店|酒店|醫院|診所|機場|車站|廣場|百貨|公園|樂園|健身房|運動中心))/);
+  return placeMatch ? placeMatch[1] : null;
+}
+
 // ==================== 圖片 AI 辨識核心（含白名單驗證） ====================
 async function downloadLineImageAsBase64(messageId) {
   const res = await fetch(`https://api-data.line.me/v2/bot/message/${messageId}/content`, {
@@ -197,7 +298,6 @@ async function analyzeImageWithGemini(base64Data, mimeType, todayStr) {
 }
 
 async function handleImageMessage(messageId, viewerContext, sourceId) {
-  // 白名單防線：僅限已綁定的 4 位家人傳圖才啟動辨識，避免陌生人消耗額度
   const allowedMembers = ['安姊', '媽媽', '爸爸', '弟弟'];
   if (!viewerContext || !viewerContext.memberName || !allowedMembers.includes(viewerContext.memberName)) {
     return null;
@@ -301,6 +401,8 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
   const clean = text.trim();
   const todayInfo = getTaiwanDateInfo(0);
   const isPrivate = /@私密/.test(clean);
+
+  // 1. 解析成員標籤
   const memberMatches = clean.match(/@(安姊|媽媽|爸爸|弟弟|全家)/g);
   const defaultMember = (viewerContext && viewerContext.memberName) ? viewerContext.memberName : '安姊';
   const rawMembers = memberMatches ? memberMatches.map(s => s.replace('@', '')) : [defaultMember];
@@ -308,7 +410,16 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
     rawMembers.push(viewerContext.memberName);
   }
   const members = Array.from(new Set(rawMembers));
-  const withoutTags = clean.replace(/@(安姊|媽媽|爸爸|弟弟|全家|私密)/g, '').trim();
+
+  // 2. 解析手動指定分類標籤（支援 @聚會 或 #聚會 等寫法）
+  const catTagMatch = clean.match(/[@#](家庭旅行|運動減脂|工作|學習|醫療|聚會|紀念日|其他|購物採買|票券訂位|證件行李|醫療健康|生活瑣事|工作學習)/);
+  const explicitCategory = catTagMatch ? catTagMatch[1] : null;
+
+  // 3. 移除所有 @ / # 標籤
+  const withoutTags = clean
+    .replace(/[@#](安姊|媽媽|爸爸|弟弟|全家|私密|家庭旅行|運動減脂|工作|學習|醫療|聚會|紀念日|其他|購物採買|票券訂位|證件行李|醫療健康|生活瑣事|工作學習)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   // 若使用者在傳完圖片後 60 秒內只傳了 @私密 或 @成員 標籤，自動更新剛才圖片建出的項目
   if (withoutTags === '' && (isPrivate || memberMatches) && recentImageCreated.has(sourceId)) {
@@ -358,26 +469,68 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
 
   if (withoutTags.startsWith('行程')) {
     const body = withoutTags.replace(/^行程\s*/, '');
-    const m = body.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s+(\d{1,2}:\d{2}))?\s+(.+)$/);
-    if (!m) return buildCuteCard({ title: '格式小提醒', lines: ['行程 2027/02/03 葵芳逛街 @全家', '私密行程：行程 05/10 訂媽媽禮物 @安姊 @私密'], bg: '#F2F6F0' });
+    const m = body.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s+(\d{1,2}:\d{2}(?:\s*[-~～至]\s*\d{1,2}:\d{2})?))?\s+(.+)$/);
+    if (!m) {
+      return buildCuteCard({
+        title: '格式小提醒',
+        lines: [
+          '行程 2026/12/14 永和慵懶餐廳 7pm @安姊 @私密',
+          '行程 12/20 聚餐 19:00-21:00 | 永和慵懶餐廳 @聚會 @全家'
+        ],
+        bg: '#F2F6F0'
+      });
+    }
+
     const year = m[1] || todayInfo.year;
     const dateStr = `${year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
-    const startTime = m[4] || null;
+    let startTime = m[4] ? m[4].replace(/\s+/g, '') : null;
     const parts = m[5].split('|').map(s => s.trim());
-    const title = parts[0];
-    const location = parts[1] || null;
+    let title = parts[0];
+    let location = parts[1] || null;
+
+    // 若日期後面沒直接寫 HH:MM，從標題自動解析（支援 7pm、9am~10am、晚上七點、19:00-21:00）
+    if (!startTime) {
+      const parsedTime = extractTimeAndCleanTitle(title);
+      title = parsedTime.title || title;
+      startTime = parsedTime.startTime;
+    }
+
+    // 若未用「| 地點」指定，自動從標題中抓出餐廳/醫院/廣場等地點名稱
+    if (!location) {
+      location = extractLocationFromTitle(title);
+    }
+
+    // 分類優先順序：手動 @/# 標籤 > 關鍵字自動判斷（不再全部預設家庭旅行）
+    const finalCategory = explicitCategory || inferEventCategory(title, location);
 
     await sbFetch('events', {
       method: 'POST',
-      body: JSON.stringify([{ title, location, event_date: dateStr, start_time: startTime, is_all_day: !startTime, is_private: isPrivate, member: members, category: '家庭旅行' }])
+      body: JSON.stringify([{
+        title,
+        location,
+        event_date: dateStr,
+        start_time: startTime,
+        is_all_day: !startTime,
+        is_private: isPrivate,
+        member: members,
+        category: finalCategory
+      }])
     });
+
     const lines = [
-      `日期：${dateStr}${startTime ? ' ' + startTime : ''}`,
+      `日期：${dateStr}${startTime ? ' ' + startTime : '（全天）'}`,
       `項目：${isPrivate ? '🔒 ' : ''}${title}`,
+      `分類：${finalCategory}`,
       `成員：${members.join('・')}${isPrivate ? '（僅限勾選成員可見）' : ''}`
     ];
     if (location) lines.splice(2, 0, `地點：${location}`);
-    return buildCuteCard({ title: isPrivate ? 'day by day. | 已新增私密行程' : 'day by day. | 已新增行程', subtitle: '同步寫入家庭月曆', lines, bg: '#F2F6F0' });
+
+    return buildCuteCard({
+      title: isPrivate ? 'day by day. | 已新增私密行程' : 'day by day. | 已新增行程',
+      subtitle: '同步寫入家庭月曆',
+      lines,
+      bg: '#F2F6F0'
+    });
   }
 
   if (withoutTags.startsWith('待辦')) {
@@ -386,13 +539,23 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
     if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', lines: ['待辦 01/25 預約帝苑蝴蝶酥 @安姊', '私密待辦：待辦 05/08 拿生日禮物 @安姊 @弟弟 @私密'], bg: '#FDF4F3' });
     const dueDate = (m[2] && m[3]) ? `${m[1] || todayInfo.year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : null;
     const title = m[4].trim();
+    const finalTodoCat = explicitCategory || inferTodoCategory(title);
 
     await sbFetch('todos', {
       method: 'POST',
-      body: JSON.stringify([{ title, category: '購物採買', is_priority: false, is_private: isPrivate, assignee: members, due_date: dueDate, is_completed: false }])
+      body: JSON.stringify([{
+        title,
+        category: finalTodoCat,
+        is_priority: false,
+        is_private: isPrivate,
+        assignee: members,
+        due_date: dueDate,
+        is_completed: false
+      }])
     });
     const lines = [
       `項目：${isPrivate ? '🔒 ' : ''}${title}`,
+      `分類：${finalTodoCat}`,
       `成員：${members.join('・')}${isPrivate ? '（僅限勾選成員可見）' : ''}`
     ];
     if (dueDate) lines.splice(1, 0, `期限：${dueDate}`);
@@ -457,7 +620,6 @@ module.exports = async function handler(req, res) {
         continue;
       }
 
-      // 處理圖片訊息（AI 視覺讀圖自動建檔）
       if (ev.type === 'message' && ev.message.type === 'image') {
         try {
           const imgCard = await handleImageMessage(ev.message.id, viewerContext, targetId);
@@ -586,11 +748,11 @@ module.exports = async function handler(req, res) {
 
       if (text === '快速記一筆') {
         await replyLine(ev.replyToken, buildCuteCard({
-          title: 'day by day. | 指令小幫手', subtitle: '直接輸入文字或傳截圖即可同步',
+          title: 'day by day. | 指令小幫手', subtitle: '支援英文 am/pm、中文時間、地點與自動分類',
           lines: [
             '1. 傳截圖：直接傳活動/促銷截圖自動登記',
-            '2. 記行程：行程 2027/02/03 葵芳逛街 @全家',
-            '3. 私密事：行程 05/10 訂媽媽蛋糕 @安姊 @私密',
+            '2. 記行程：行程 12/14 永和慵懶餐廳 7pm @安姊 @私密',
+            '3. 帶區間：行程 12/20 聚餐 7pm~9pm @聚會 @全家',
             '4. 記待辦：待辦 01/25 預約蝴蝶酥 @安姊',
             '5. 記旅費：記帳 HKD 320 帝苑蝴蝶酥 @安姊'
           ],
