@@ -20,11 +20,27 @@ function getTaiwanDateInfo(offsetDays = 0) {
 
 // 智慧跨年年份判斷：沒寫年份時，若該月日今年已過（早於今天），自動推算為明年
 function resolveSmartYear(explicitYear, monthStr, dayStr, todayInfo) {
-  if (explicitYear) return explicitYear;
+  if (explicitYear) return Number(explicitYear);
   const mm = String(monthStr).padStart(2, '0');
   const dd = String(dayStr).padStart(2, '0');
   const candidateThisYear = `${todayInfo.year}-${mm}-${dd}`;
   return candidateThisYear < todayInfo.dateStr ? todayInfo.year + 1 : todayInfo.year;
+}
+
+// 展開連續日期陣列（例如 2027-01-30 到 2027-02-04）
+function expandDateRange(startStr, endStr) {
+  const dates = [];
+  let curr = new Date(`${startStr}T00:00:00Z`);
+  const end = new Date(`${endStr}T00:00:00Z`);
+  if (isNaN(curr.getTime()) || isNaN(end.getTime()) || curr > end) return [startStr];
+  // 最多限制 31 天避免誤輸入超長區間
+  let guard = 0;
+  while (curr <= end && guard < 31) {
+    dates.push(curr.toISOString().split('T')[0]);
+    curr.setUTCDate(curr.getUTCDate() + 1);
+    guard++;
+  }
+  return dates;
 }
 
 function verifySignature(bodyStr, signature) {
@@ -209,7 +225,7 @@ function inferEventCategory(title, location = '') {
   const s = `${title} ${location || ''}`;
   if (/重訓|教練|健身|皮克球|慢跑|跑步|瑜伽|瑜珈|皮拉提斯|運動|減脂|游泳|爬山|登山/.test(s)) return '運動減脂';
   if (/醫生|看診|牙醫|中醫|醫院|診所|健檢|體檢|疫苗|復健|掛號|領藥/.test(s)) return '醫療';
-  if (/旅行|旅遊|出國|航班|機票|機場|飯店|民宿|迪士尼|環球影城|回港|回台|去珠海|在港|自由行/.test(s)) return '家庭旅行';
+  if (/旅行|旅遊|出國|航班|機票|機場|飯店|民宿|迪士尼|環球影城|回港|回台|去珠海|在港|去香港|自由行/.test(s)) return '家庭旅行';
   if (/餐廳|吃飯|聚餐|晚餐|午餐|早午餐|下午茶|咖啡|火鍋|燒肉|居酒屋|喝酒|聚會|約會|同學會|尾牙/.test(s)) return '聚會';
   if (/開會|會議|客戶|盤點|出差|加班|面試|報告|世平|大聯大|廠商/.test(s)) return '工作';
   if (/多益|TOEIC|英文|單字|上課|課程|講座|讀書|考試/.test(s)) return '學習';
@@ -362,7 +378,7 @@ async function handleImageMessage(messageId, viewerContext, sourceId) {
     ];
     if (parsed.location) lines.push(`地點：${parsed.location}`);
     if (parsed.notes) lines.push(`備註：${parsed.notes}`);
-    lines.push('💡 若要轉私密或改成員，請在 1 分鐘內補傳：@私密 或 @全家');
+    lines.push('▸ 若要轉私密或改成員，請在 1 分鐘內補傳：@私密 或 @全家');
 
     return buildCuteCard({
       title: 'day by day. | 圖片辨識新增行程',
@@ -395,7 +411,7 @@ async function handleImageMessage(messageId, viewerContext, sourceId) {
     ];
     if (parsed.date) lines.splice(1, 0, `期限：${parsed.date}`);
     if (parsed.notes) lines.push(`備註：${parsed.notes}`);
-    lines.push('💡 若要轉私密或改成員，請在 1 分鐘內補傳：@私密 或 @全家');
+    lines.push('▸ 若要轉私密或改成員，請在 1 分鐘內補傳：@私密 或 @全家');
 
     return buildCuteCard({
       title: 'day by day. | 圖片辨識新增待辦',
@@ -446,54 +462,131 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
         title: 'day by day. | 已更新圖片項目權限',
         lines: [
           `可見成員：${members.join('・')}`,
-          `隱私狀態：${isPrivate ? '🔒 已設為私密隱藏' : '公開可見'}`
+          `隱私狀態：${isPrivate ? '[私密] 已設為隱藏' : '公開可見'}`
         ],
         bg: '#F2F6F0'
       });
     }
   }
 
-  if (withoutTags.startsWith('刪除行程')) {
-    const body = withoutTags.replace(/^刪除行程\s*/, '');
-    const m = body.match(/^(?:(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s+)?(.+)$/);
-    if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', mainHeading: '請輸入要刪除的行程名稱', lines: ['範例：刪除行程 慵懶餐廳', '指定日期：刪除行程 12/14 慵懶餐廳'], bg: '#F2F6F0' });
-    const keyword = m[4].trim();
-    let query = `events?title=ilike.*${encodeURIComponent(keyword)}*`;
-    if (m[2] && m[3]) {
-      const year = resolveSmartYear(m[1], m[2], m[3], todayInfo);
-      query += `&event_date=eq.${year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+  // ==================== 智慧刪除（免背行程/待辦，且同名多筆會防誤刪提醒） ====================
+  if (/^刪除(?:行程|待辦)?\s*/.test(withoutTags)) {
+    const deleteMode = withoutTags.startsWith('刪除行程') ? 'event' : (withoutTags.startsWith('刪除待辦') ? 'todo' : 'auto');
+    const body = withoutTags.replace(/^刪除(?:行程|待辦)?\s*/, '').trim();
+    if (!body) {
+      return buildCuteCard({
+        title: 'day by day. | 刪除指令說明',
+        lines: ['直接打：刪除 慵懶餐廳', '若有同名多筆，可加日期精準刪除：刪除 12/14 慵懶餐廳'],
+        bg: '#F2F6F0'
+      });
     }
-    const deleted = await sbFetch(query, { method: 'DELETE' });
-    if (!deleted || deleted.length === 0) return buildCuteCard({ title: '查詢結果', mainHeading: `找不到「${keyword}」`, lines: ['請確認日期或關鍵字是否正確。'], bg: '#F2F6F0' });
-    return buildCuteCard({ title: 'day by day. | 行程已刪除', subtitle: `共移除 ${deleted.length} 筆`, lines: deleted.map(d => `• ${d.event_date} ${d.title}`), bg: '#F2F6F0' });
+
+    const m = body.match(/^(?:(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s+)?(.+)$/);
+    const hasDate = !!(m && m[2] && m[3]);
+    const keyword = (m && m[4]) ? m[4].trim() : body;
+    const targetDateStr = hasDate
+      ? `${resolveSmartYear(m[1], m[2], m[3], todayInfo)}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`
+      : null;
+
+    // 先查詢符合的行程與待辦（不直接 DELETE，先做防呆檢查）
+    let matchedEvents = [];
+    let matchedTodos = [];
+
+    if (deleteMode === 'event' || deleteMode === 'auto') {
+      let evQuery = `events?title=ilike.*${encodeURIComponent(keyword)}*`;
+      if (targetDateStr) evQuery += `&event_date=eq.${targetDateStr}`;
+      matchedEvents = await sbFetch(evQuery) || [];
+    }
+
+    if (deleteMode === 'todo' || deleteMode === 'auto') {
+      let tdQuery = `todos?title=ilike.*${encodeURIComponent(keyword)}*`;
+      if (targetDateStr) tdQuery += `&due_date=eq.${targetDateStr}`;
+      matchedTodos = await sbFetch(tdQuery) || [];
+    }
+
+    const totalFound = matchedEvents.length + matchedTodos.length;
+
+    if (totalFound === 0) {
+      return buildCuteCard({
+        title: 'day by day. | 找不到項目',
+        lines: [`沒有找到包含「${keyword}」的行程或待辦，請確認名稱或日期喔！`],
+        bg: '#F2F6F0'
+      });
+    }
+
+    // 防誤刪保護：若沒指定日期，且找到 2 筆以上（例如 1 月跟 2 月都有「慵懶餐廳」），不直接全刪，先列出讓使用者指定日期
+    if (!hasDate && totalFound > 1) {
+      const hintLines = [
+        `找到 ${totalFound} 筆包含「${keyword}」的項目，為避免一次全刪，請加上日期再刪：`
+      ];
+      matchedEvents.forEach(ev => {
+        const shortDate = ev.event_date.slice(5).replace('-', '/');
+        hintLines.push(`• [行程] ${ev.event_date} ${ev.title} ➔ 請打：刪除 ${shortDate} ${keyword}`);
+      });
+      matchedTodos.forEach(td => {
+        const shortDate = td.due_date ? td.due_date.slice(5).replace('-', '/') : '';
+        hintLines.push(`• [待辦] ${td.due_date || '無期限'} ${td.title}${shortDate ? ` ➔ 請打：刪除 ${shortDate} ${keyword}` : ''}`);
+      });
+      return buildCuteCard({
+        title: 'day by day. | 發現多筆同名項目',
+        subtitle: '防誤刪保護已啟動',
+        lines: hintLines,
+        bg: '#FDF4F3'
+      });
+    }
+
+    // 只有 1 筆、或使用者已經明確指定日期 ➔ 執行精準刪除
+    const deletedLines = [];
+    for (const ev of matchedEvents) {
+      await sbFetch(`events?id=eq.${ev.id}`, { method: 'DELETE' });
+      deletedLines.push(`• [行程] ${ev.event_date} ${ev.title}`);
+    }
+    for (const td of matchedTodos) {
+      await sbFetch(`todos?id=eq.${td.id}`, { method: 'DELETE' });
+      deletedLines.push(`• [待辦] ${td.due_date ? td.due_date + ' ' : ''}${td.title}`);
+    }
+
+    return buildCuteCard({
+      title: 'day by day. | 已完成刪除',
+      subtitle: `共移除 ${deletedLines.length} 筆`,
+      lines: deletedLines,
+      bg: '#F2F6F0'
+    });
   }
 
-  if (withoutTags.startsWith('刪除待辦')) {
-    const keyword = withoutTags.replace(/^刪除待辦\s*/, '').trim();
-    if (!keyword) return buildCuteCard({ title: '格式小提醒', lines: ['範例：刪除待辦 買蝴蝶酥'], bg: '#FDF4F3' });
-    const deleted = await sbFetch(`todos?title=ilike.*${encodeURIComponent(keyword)}*`, { method: 'DELETE' });
-    if (!deleted || deleted.length === 0) return buildCuteCard({ title: '查詢結果', lines: [`找不到符合「${keyword}」的待辦事項。`], bg: '#FDF4F3' });
-    return buildCuteCard({ title: 'day by day. | 待辦已刪除', subtitle: `共移除 ${deleted.length} 筆`, lines: deleted.map(d => `• ${d.title}`), bg: '#F2F6F0' });
-  }
-
+  // ==================== 新增行程（支援單日與 01/30~2/4 多日區間） ====================
   if (withoutTags.startsWith('行程')) {
     const body = withoutTags.replace(/^行程\s*/, '');
-    const m = body.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s+(\d{1,2}:\d{2}(?:\s*[-~～至]\s*\d{1,2}:\d{2})?))?\s+(.+)$/);
+    // 支援格式：行程 01/30~2/4 去香港 或 行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳
+    const m = body.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s*[-~～至]\s*(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2}))?(?:\s+(\d{1,2}:\d{2}(?:\s*[-~～至]\s*\d{1,2}:\d{2})?))?\s+(.+)$/);
     if (!m) {
       return buildCuteCard({
-        title: '格式小提醒',
+        title: 'day by day. | 行程格式提醒',
         lines: [
-          '範例：行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳 @安姊 @私密',
-          '範例：行程 02/03 葵芳逛街 @全家（跨年自動判明年）'
+          '單日：行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳',
+          '多日：行程 01/30~2/4 去香港 @全家'
         ],
         bg: '#F2F6F0'
       });
     }
 
-    const year = resolveSmartYear(m[1], m[2], m[3], todayInfo);
-    const dateStr = `${year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
-    let startTime = m[4] ? m[4].replace(/\s+/g, '') : null;
-    const parts = m[5].split('|').map(s => s.trim());
+    const startYear = resolveSmartYear(m[1], m[2], m[3], todayInfo);
+    const startDateStr = `${startYear}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+
+    let endDateStr = startDateStr;
+    if (m[5] && m[6]) {
+      // 若結束日期沒寫年份，先依智慧跨年算，若算出來比開始日早（例如 12/30~1/2），自動加一年
+      let endYear = resolveSmartYear(m[4], m[5], m[6], todayInfo);
+      endDateStr = `${endYear}-${String(m[5]).padStart(2, '0')}-${String(m[6]).padStart(2, '0')}`;
+      if (endDateStr < startDateStr) {
+        endYear += 1;
+        endDateStr = `${endYear}-${String(m[5]).padStart(2, '0')}-${String(m[6]).padStart(2, '0')}`;
+      }
+    }
+
+    const dateList = expandDateRange(startDateStr, endDateStr);
+    let startTime = m[7] ? m[7].replace(/\s+/g, '') : null;
+    const parts = m[8].split('|').map(s => s.trim());
     let title = parts[0];
     let location = parts[1] || null;
 
@@ -509,23 +602,29 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
 
     const finalCategory = explicitCategory || inferEventCategory(title, location);
 
+    const rowsToInsert = dateList.map(dStr => ({
+      title,
+      location,
+      event_date: dStr,
+      start_time: startTime,
+      is_all_day: !startTime,
+      is_private: isPrivate,
+      member: members,
+      category: finalCategory
+    }));
+
     await sbFetch('events', {
       method: 'POST',
-      body: JSON.stringify([{
-        title,
-        location,
-        event_date: dateStr,
-        start_time: startTime,
-        is_all_day: !startTime,
-        is_private: isPrivate,
-        member: members,
-        category: finalCategory
-      }])
+      body: JSON.stringify(rowsToInsert)
     });
 
+    const dateDisplay = dateList.length > 1
+      ? `${startDateStr} ～ ${endDateStr}（共 ${dateList.length} 天）`
+      : `${startDateStr}${startTime ? ' ' + startTime : '（全天）'}`;
+
     const lines = [
-      `日期：${dateStr}${startTime ? ' ' + startTime : '（全天）'}`,
-      `項目：${isPrivate ? '🔒 ' : ''}${title}`,
+      `日期：${dateDisplay}`,
+      `項目：${isPrivate ? '[私密] ' : ''}${title}`,
       `分類：${finalCategory}`,
       `成員：${members.join('・')}${isPrivate ? '（僅限勾選成員可見）' : ''}`
     ];
@@ -539,10 +638,11 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
     });
   }
 
+  // ==================== 新增待辦 ====================
   if (withoutTags.startsWith('待辦')) {
     const body = withoutTags.replace(/^待辦\s*/, '');
     const m = body.match(/^(?:(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s+)?(.+)$/);
-    if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', lines: ['有期限：待辦 01/25 預約帝苑蝴蝶酥 @安姊', '無期限：待辦 買牙膏 @全家'], bg: '#FDF4F3' });
+    if (!m || !m[4]) return buildCuteCard({ title: 'day by day. | 待辦格式提醒', lines: ['有期限：待辦 01/25 預約帝苑蝴蝶酥 @安姊', '無期限：待辦 買牙膏 @全家'], bg: '#FDF4F3' });
     const dueDate = (m[2] && m[3])
       ? `${resolveSmartYear(m[1], m[2], m[3], todayInfo)}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`
       : null;
@@ -562,7 +662,7 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
       }])
     });
     const lines = [
-      `項目：${isPrivate ? '🔒 ' : ''}${title}`,
+      `項目：${isPrivate ? '[私密] ' : ''}${title}`,
       `分類：${finalTodoCat}`,
       `成員：${members.join('・')}${isPrivate ? '（僅限勾選成員可見）' : ''}`
     ];
@@ -570,10 +670,11 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
     return buildCuteCard({ title: isPrivate ? 'day by day. | 已新增私密待辦' : 'day by day. | 已新增待辦', subtitle: '同步寫入家人待辦清單', lines, bg: '#F2F6F0' });
   }
 
+  // ==================== 快速記帳 ====================
   if (withoutTags.startsWith('記帳')) {
     const body = withoutTags.replace(/^記帳\s*/, '');
     const m = body.match(/^(?:(HKD|TWD|CNY|JPY|USD)\s+)?(\d+(?:\.\d+)?)\s+(.+)$/i);
-    if (!m) return buildCuteCard({ title: '格式小提醒', lines: ['範例：記帳 HKD 320 帝苑蝴蝶酥 @安姊', '台幣可省略幣別：記帳 450 晚餐 @爸爸'], bg: '#F0F6F8' });
+    if (!m) return buildCuteCard({ title: 'day by day. | 記帳格式提醒', lines: ['範例：記帳 HKD 320 帝苑蝴蝶酥 @安姊', '台幣可省略幣別：記帳 450 晚餐 @爸爸'], bg: '#F0F6F8' });
     const currency = (m[1] || 'TWD').toUpperCase();
     const amount = Number(m[2]);
     const item = m[3].trim();
@@ -666,10 +767,10 @@ module.exports = async function handler(req, res) {
         const list = rawList.filter(i => canLineSeeItem(i, i.member, viewerContext));
         const dueTodos = rawTodos.filter(td => canLineSeeItem(td, td.assignee, viewerContext));
 
-        const lines = list.length ? list.map(i => `• ${i.is_private ? '🔒 ' : ''}${i.start_time || '全天'} ${i.title}${list.length > 1 ? `（${formatMembers(i.member)}）` : ''}`) : ['• 目前沒有排定行程'];
+        const lines = list.length ? list.map(i => `• ${i.is_private ? '[私密] ' : ''}${i.start_time || '全天'} ${i.title}${list.length > 1 ? `（${formatMembers(i.member)}）` : ''}`) : ['• 目前沒有排定行程'];
         if (dueTodos.length) {
           lines.push('— 當天到期代辦 —');
-          dueTodos.forEach(td => lines.push(`• ${td.is_private ? '🔒 ' : ''}${td.title}（${formatMembers(td.assignee)}）`));
+          dueTodos.forEach(td => lines.push(`• ${td.is_private ? '[私密] ' : ''}${td.title}（${formatMembers(td.assignee)}）`));
         }
         let btn = null;
         if (list.length) {
@@ -695,10 +796,10 @@ module.exports = async function handler(req, res) {
         const list = rawList.filter(i => canLineSeeItem(i, i.member, viewerContext));
         const dueTodos = rawTodos.filter(td => canLineSeeItem(td, td.assignee, viewerContext));
 
-        const lines = list.length ? list.map(i => `• ${i.is_private ? '🔒 ' : ''}${i.start_time || '全天'} ${i.title}${list.length > 1 ? `（${formatMembers(i.member)}）` : ''}`) : ['• 這天目前沒有排定行程'];
+        const lines = list.length ? list.map(i => `• ${i.is_private ? '[私密] ' : ''}${i.start_time || '全天'} ${i.title}${list.length > 1 ? `（${formatMembers(i.member)}）` : ''}`) : ['• 這天目前沒有排定行程'];
         if (dueTodos.length) {
           lines.push('— 當天到期代辦 —');
-          dueTodos.forEach(td => lines.push(`• ${td.is_private ? '🔒 ' : ''}${td.title}（${formatMembers(td.assignee)}）`));
+          dueTodos.forEach(td => lines.push(`• ${td.is_private ? '[私密] ' : ''}${td.title}（${formatMembers(td.assignee)}）`));
         }
         let btn = null;
         if (list.length) {
@@ -713,7 +814,7 @@ module.exports = async function handler(req, res) {
         const today = getTaiwanDateInfo(0);
         const rawList = await sbFetch(`events?event_date=gte.${today.dateStr}&order=event_date.asc,start_time.asc&limit=20`) || [];
         const list = rawList.filter(i => canLineSeeItem(i, i.member, viewerContext)).slice(0, 12);
-        const lines = list.length ? list.map(i => `• ${i.is_private ? '🔒 ' : ''}${i.event_date} ${i.start_time || '全天'} ${i.title}（${formatMembers(i.member)}）`) : ['• 接下來暫時還沒有排定未來行程喔'];
+        const lines = list.length ? list.map(i => `• ${i.is_private ? '[私密] ' : ''}${i.event_date} ${i.start_time || '全天'} ${i.title}（${formatMembers(i.member)}）`) : ['• 接下來暫時還沒有排定未來行程喔'];
         await replyLine(ev.replyToken, buildCuteCard({ title: 'day by day. | 近期行程總覽', subtitle: `共 ${list.length} 筆未來活動`, lines, bg: '#FAF7F0' }));
         continue;
       }
@@ -722,7 +823,7 @@ module.exports = async function handler(req, res) {
         const rawTodos = await sbFetch('todos?is_completed=eq.false&order=is_priority.desc,due_date.asc&limit=20') || [];
         const todos = rawTodos.filter(td => canLineSeeItem(td, td.assignee, viewerContext)).slice(0, 12);
         const lines = todos.length
-          ? todos.map(td => `• ${td.is_private ? '🔒 ' : ''}${td.is_priority ? '[優先] ' : ''}${td.title}${td.due_date ? ` (${td.due_date})` : ''} — ${formatMembers(td.assignee)}`)
+          ? todos.map(td => `• ${td.is_private ? '[私密] ' : ''}${td.is_priority ? '[優先] ' : ''}${td.title}${td.due_date ? ` (${td.due_date})` : ''} — ${formatMembers(td.assignee)}`)
           : ['• 目前所有家人的待辦事項都清空囉'];
         await replyLine(ev.replyToken, buildCuteCard({ title: 'day by day. | 未完成待辦', subtitle: `共 ${todos.length} 筆待處理`, lines, bg: '#FDF4F3' }));
         continue;
@@ -759,14 +860,15 @@ module.exports = async function handler(req, res) {
           title: 'day by day. | 家人快速輸入指南',
           subtitle: '免記複雜格式，照下面範例打字或傳圖就會自動分類',
           lines: [
-            '📸【傳截圖自動記】直接傳活動/訂位截圖，1分鐘內補傳 @私密 可隱藏',
-            '📅【記行程】行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳',
-            '   ↳ 時間可打 7pm、7pm~9pm 或 晚上七點；地點可不寫',
-            '👥【誰看得到】句尾加 @全家 或 @媽媽；加 @私密 只有自己看得到',
-            '✅【記待辦】待辦 01/25 預約蝴蝶酥（沒寫日期＝隨時可做）',
-            '💰【記旅費】記帳 HKD 320 帝苑蝴蝶酥 @安姊（台幣免寫幣別）',
-            '🗑️【刪錯重來】刪除行程 慵懶餐廳 ／ 刪除待辦 蝴蝶酥',
-            '💡 小撇步：日期免打年份，已過月份會自動算成明年喔！'
+            '◎ 傳截圖自動記：直接傳活動/訂位截圖，1分鐘內補傳 @私密 可隱藏',
+            '◎ 記單日行程：行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳',
+            '   ▸ 時間可打 7pm、7pm~9pm 或 晚上七點；地點可不寫',
+            '◎ 記多日行程：行程 01/30~2/4 去香港 @全家',
+            '◎ 誰看得到：句尾加 @全家 或 @媽媽；加 @私密 只有自己看得到',
+            '◎ 記待辦事項：待辦 01/25 預約蝴蝶酥（沒寫日期＝隨時可做）',
+            '◎ 記旅行花費：記帳 HKD 320 帝苑蝴蝶酥 @安姊（台幣免寫幣別）',
+            '◎ 刪錯重來：直接打「刪除 慵懶餐廳」或「刪除 12/14 慵懶餐廳」',
+            '▹ 小撇步：日期免打年份，已過月份會自動算成明年喔！'
           ],
           bg: '#FAF7F0',
           quickReply: { items: [{ type: 'action', action: { type: 'message', label: '看近期行程', text: '近期行程' } }, { type: 'action', action: { type: 'message', label: '綁定身分設定', text: '綁定身分' } }] }
