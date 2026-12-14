@@ -18,6 +18,15 @@ function getTaiwanDateInfo(offsetDays = 0) {
   return { dateStr: `${yyyy}-${mm}-${dd}`, display: `${Number(mm)}月${Number(dd)}日 ${weekdays[now.getUTCDay()]}`, year: yyyy };
 }
 
+// 智慧跨年年份判斷：沒寫年份時，若該月日今年已過（早於今天），自動推算為明年
+function resolveSmartYear(explicitYear, monthStr, dayStr, todayInfo) {
+  if (explicitYear) return explicitYear;
+  const mm = String(monthStr).padStart(2, '0');
+  const dd = String(dayStr).padStart(2, '0');
+  const candidateThisYear = `${todayInfo.year}-${mm}-${dd}`;
+  return candidateThisYear < todayInfo.dateStr ? todayInfo.year + 1 : todayInfo.year;
+}
+
 function verifySignature(bodyStr, signature) {
   if (!CHANNEL_SECRET) return true;
   return crypto.createHmac('sha256', CHANNEL_SECRET).update(bodyStr).digest('base64') === signature;
@@ -447,11 +456,11 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
   if (withoutTags.startsWith('刪除行程')) {
     const body = withoutTags.replace(/^刪除行程\s*/, '');
     const m = body.match(/^(?:(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s+)?(.+)$/);
-    if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', mainHeading: '請輸入正確刪除格式', lines: ['刪除行程 2026/12/09 測試明日提醒', '或直接打：刪除行程 測試明日提醒'], bg: '#F2F6F0' });
+    if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', mainHeading: '請輸入要刪除的行程名稱', lines: ['範例：刪除行程 慵懶餐廳', '指定日期：刪除行程 12/14 慵懶餐廳'], bg: '#F2F6F0' });
     const keyword = m[4].trim();
     let query = `events?title=ilike.*${encodeURIComponent(keyword)}*`;
     if (m[2] && m[3]) {
-      const year = m[1] || todayInfo.year;
+      const year = resolveSmartYear(m[1], m[2], m[3], todayInfo);
       query += `&event_date=eq.${year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
     }
     const deleted = await sbFetch(query, { method: 'DELETE' });
@@ -461,7 +470,7 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
 
   if (withoutTags.startsWith('刪除待辦')) {
     const keyword = withoutTags.replace(/^刪除待辦\s*/, '').trim();
-    if (!keyword) return buildCuteCard({ title: '格式小提醒', lines: ['請輸入：刪除待辦 買蝴蝶酥'], bg: '#FDF4F3' });
+    if (!keyword) return buildCuteCard({ title: '格式小提醒', lines: ['範例：刪除待辦 買蝴蝶酥'], bg: '#FDF4F3' });
     const deleted = await sbFetch(`todos?title=ilike.*${encodeURIComponent(keyword)}*`, { method: 'DELETE' });
     if (!deleted || deleted.length === 0) return buildCuteCard({ title: '查詢結果', lines: [`找不到符合「${keyword}」的待辦事項。`], bg: '#FDF4F3' });
     return buildCuteCard({ title: 'day by day. | 待辦已刪除', subtitle: `共移除 ${deleted.length} 筆`, lines: deleted.map(d => `• ${d.title}`), bg: '#F2F6F0' });
@@ -474,33 +483,30 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
       return buildCuteCard({
         title: '格式小提醒',
         lines: [
-          '行程 2026/12/14 永和慵懶餐廳 7pm @安姊 @私密',
-          '行程 12/20 聚餐 19:00-21:00 | 永和慵懶餐廳 @聚會 @全家'
+          '範例：行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳 @安姊 @私密',
+          '範例：行程 02/03 葵芳逛街 @全家（跨年自動判明年）'
         ],
         bg: '#F2F6F0'
       });
     }
 
-    const year = m[1] || todayInfo.year;
+    const year = resolveSmartYear(m[1], m[2], m[3], todayInfo);
     const dateStr = `${year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
     let startTime = m[4] ? m[4].replace(/\s+/g, '') : null;
     const parts = m[5].split('|').map(s => s.trim());
     let title = parts[0];
     let location = parts[1] || null;
 
-    // 若日期後面沒直接寫 HH:MM，從標題自動解析（支援 7pm、9am~10am、晚上七點、19:00-21:00）
     if (!startTime) {
       const parsedTime = extractTimeAndCleanTitle(title);
       title = parsedTime.title || title;
       startTime = parsedTime.startTime;
     }
 
-    // 若未用「| 地點」指定，自動從標題中抓出餐廳/醫院/廣場等地點名稱
     if (!location) {
       location = extractLocationFromTitle(title);
     }
 
-    // 分類優先順序：手動 @/# 標籤 > 關鍵字自動判斷（不再全部預設家庭旅行）
     const finalCategory = explicitCategory || inferEventCategory(title, location);
 
     await sbFetch('events', {
@@ -536,8 +542,10 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
   if (withoutTags.startsWith('待辦')) {
     const body = withoutTags.replace(/^待辦\s*/, '');
     const m = body.match(/^(?:(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s+)?(.+)$/);
-    if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', lines: ['待辦 01/25 預約帝苑蝴蝶酥 @安姊', '私密待辦：待辦 05/08 拿生日禮物 @安姊 @弟弟 @私密'], bg: '#FDF4F3' });
-    const dueDate = (m[2] && m[3]) ? `${m[1] || todayInfo.year}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}` : null;
+    if (!m || !m[4]) return buildCuteCard({ title: '格式小提醒', lines: ['有期限：待辦 01/25 預約帝苑蝴蝶酥 @安姊', '無期限：待辦 買牙膏 @全家'], bg: '#FDF4F3' });
+    const dueDate = (m[2] && m[3])
+      ? `${resolveSmartYear(m[1], m[2], m[3], todayInfo)}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`
+      : null;
     const title = m[4].trim();
     const finalTodoCat = explicitCategory || inferTodoCategory(title);
 
@@ -565,7 +573,7 @@ async function handleQuickAdd(text, viewerContext, sourceId) {
   if (withoutTags.startsWith('記帳')) {
     const body = withoutTags.replace(/^記帳\s*/, '');
     const m = body.match(/^(?:(HKD|TWD|CNY|JPY|USD)\s+)?(\d+(?:\.\d+)?)\s+(.+)$/i);
-    if (!m) return buildCuteCard({ title: '格式小提醒', lines: ['記帳 HKD 320 帝苑蝴蝶酥 @安姊', '未寫幣別預設為 TWD'], bg: '#F0F6F8' });
+    if (!m) return buildCuteCard({ title: '格式小提醒', lines: ['範例：記帳 HKD 320 帝苑蝴蝶酥 @安姊', '台幣可省略幣別：記帳 450 晚餐 @爸爸'], bg: '#F0F6F8' });
     const currency = (m[1] || 'TWD').toUpperCase();
     const amount = Number(m[2]);
     const item = m[3].trim();
@@ -675,7 +683,7 @@ module.exports = async function handler(req, res) {
       const dateQueryMatch = text.match(/^(?:查詢\s*)?(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})\s*(?:行程)?$/);
       if (dateQueryMatch) {
         const today = getTaiwanDateInfo(0);
-        const year = dateQueryMatch[1] || today.year;
+        const year = resolveSmartYear(dateQueryMatch[1], dateQueryMatch[2], dateQueryMatch[3], today);
         const mm = String(dateQueryMatch[2]).padStart(2, '0');
         const dd = String(dateQueryMatch[3]).padStart(2, '0');
         const dateStr = `${year}-${mm}-${dd}`;
@@ -748,13 +756,17 @@ module.exports = async function handler(req, res) {
 
       if (text === '快速記一筆') {
         await replyLine(ev.replyToken, buildCuteCard({
-          title: 'day by day. | 指令小幫手', subtitle: '支援英文 am/pm、中文時間、地點與自動分類',
+          title: 'day by day. | 家人快速輸入指南',
+          subtitle: '免記複雜格式，照下面範例打字或傳圖就會自動分類',
           lines: [
-            '1. 傳截圖：直接傳活動/促銷截圖自動登記',
-            '2. 記行程：行程 12/14 永和慵懶餐廳 7pm @安姊 @私密',
-            '3. 帶區間：行程 12/20 聚餐 7pm~9pm @聚會 @全家',
-            '4. 記待辦：待辦 01/25 預約蝴蝶酥 @安姊',
-            '5. 記旅費：記帳 HKD 320 帝苑蝴蝶酥 @安姊'
+            '📸【傳截圖自動記】直接傳活動/訂位截圖，1分鐘內補傳 @私密 可隱藏',
+            '📅【記行程】行程 12/14 慵懶餐廳 7pm|永和慵懶餐廳',
+            '   ↳ 時間可打 7pm、7pm~9pm 或 晚上七點；地點可不寫',
+            '👥【誰看得到】句尾加 @全家 或 @媽媽；加 @私密 只有自己看得到',
+            '✅【記待辦】待辦 01/25 預約蝴蝶酥（沒寫日期＝隨時可做）',
+            '💰【記旅費】記帳 HKD 320 帝苑蝴蝶酥 @安姊（台幣免寫幣別）',
+            '🗑️【刪錯重來】刪除行程 慵懶餐廳 ／ 刪除待辦 蝴蝶酥',
+            '💡 小撇步：日期免打年份，已過月份會自動算成明年喔！'
           ],
           bg: '#FAF7F0',
           quickReply: { items: [{ type: 'action', action: { type: 'message', label: '看近期行程', text: '近期行程' } }, { type: 'action', action: { type: 'message', label: '綁定身分設定', text: '綁定身分' } }] }
